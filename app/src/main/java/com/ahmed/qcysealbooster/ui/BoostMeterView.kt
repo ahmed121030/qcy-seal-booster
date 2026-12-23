@@ -14,11 +14,15 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
 import android.view.animation.LinearInterpolator
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Liquid Glass circular gauge visualizing volume boost (100%..300%), bass seal, and immersion.
+ * Luxury AMOLED Liquid Glass Reactor Dial supporting up to 500% boost with orbiting
+ * reactive spectrum bars, glass specular sheen, and smooth spring value interpolation.
  */
 class BoostMeterView @JvmOverloads constructor(
     context: Context,
@@ -26,68 +30,76 @@ class BoostMeterView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
-    private var boostPercent: Int = 215
+    private var targetBoostPercent: Int = 215
+    private var animatedBoost: Float = 215f
     private var bassPercent: Int = 65
     private var oceanDepthPercent: Int = 75
     private var immersionPercent: Int = 65
     private var active: Boolean = false
-    private var pulsePhase: Float = 0f
+    private var timeSec: Float = 0f
 
     private val arcRect = RectF()
     private var cachedShaderRadius = -1f
 
     private val glassOrbPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val glassSheenPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val glassRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = dp(1.5f)
+        strokeWidth = dp(1.6f)
+    }
+    private val spectrumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = dp(2.4f)
     }
 
     private val bgRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = dp(12f)
+        strokeWidth = dp(11f)
         strokeCap = Paint.Cap.ROUND
-        color = Color.argb(46, 255, 255, 255)
+        color = Color.argb(42, 255, 255, 255)
     }
 
     private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = dp(12f)
+        strokeWidth = dp(11f)
         strokeCap = Paint.Cap.ROUND
     }
 
     private val pulseRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = dp(3f)
+        strokeWidth = dp(2.5f)
     }
 
     private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         color = Color.WHITE
-        textSize = sp(36f)
+        textSize = sp(35f)
         isFakeBoldText = true
     }
 
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        textSize = sp(11.5f)
+        textSize = sp(11f)
         letterSpacing = 0.08f
         isFakeBoldText = true
     }
 
     private val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        textSize = sp(11.5f)
+        textSize = sp(10.5f)
         isFakeBoldText = true
     }
 
-    private val pulseAnimator = ValueAnimator.ofFloat(0f, (2f * Math.PI).toFloat()).apply {
-        duration = 1600L
+    private val ticker = ValueAnimator.ofFloat(0f, 1000f).apply {
+        duration = 100000L
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
-            pulsePhase = it.animatedValue as Float
-            if (active) invalidate()
+            timeSec = it.currentPlayTime / 1000f
+            animatedBoost += (targetBoostPercent - animatedBoost) * 0.22f
+            if (active || abs(targetBoostPercent - animatedBoost) > 0.2f) {
+                invalidate()
+            }
         }
     }
 
@@ -98,22 +110,21 @@ class BoostMeterView @JvmOverloads constructor(
         immersionPercent: Int,
         active: Boolean
     ) {
-        this.boostPercent = boostPercent.coerceIn(100, 300)
+        this.targetBoostPercent = boostPercent.coerceIn(100, 500)
         this.bassPercent = bassPercent.coerceIn(0, 100)
         this.oceanDepthPercent = oceanDepthPercent.coerceIn(0, 100)
         this.immersionPercent = immersionPercent.coerceIn(0, 100)
-        val wasActive = this.active
         this.active = active
-        if (active && !wasActive) {
-            pulseAnimator.start()
-        } else if (!active && wasActive) {
-            pulseAnimator.cancel()
-        }
         invalidate()
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!ticker.isStarted) ticker.start()
+    }
+
     override fun onDetachedFromWindow() {
-        pulseAnimator.cancel()
+        ticker.cancel()
         super.onDetachedFromWindow()
     }
 
@@ -121,7 +132,7 @@ class BoostMeterView @JvmOverloads constructor(
         super.onDraw(canvas)
         val cx = width / 2f
         val cy = height / 2f
-        val radius = (min(width, height) / 2f) - dp(20f)
+        val radius = (min(width, height) / 2f) - dp(24f)
         if (radius <= 0f) return
 
         val innerOrbRadius = radius - dp(12f)
@@ -136,74 +147,97 @@ class BoostMeterView @JvmOverloads constructor(
                     Color.parseColor("#00E5FF"),
                     Color.parseColor("#6D4AFF"),
                     Color.parseColor("#FF3B7F"),
+                    Color.parseColor("#FF9E40"),
                     Color.parseColor("#00E5FF")
                 ),
-                floatArrayOf(0f, 0.32f, 0.68f, 1f)
+                floatArrayOf(0f, 0.28f, 0.56f, 0.78f, 1f)
             )
             glassOrbPaint.shader = RadialGradient(
-                cx - innerOrbRadius * 0.25f,
-                cy - innerOrbRadius * 0.35f,
+                cx - innerOrbRadius * 0.26f,
+                cy - innerOrbRadius * 0.36f,
                 innerOrbRadius * 1.4f,
                 intArrayOf(
-                    Color.argb(56, 255, 255, 255),
-                    Color.argb(26, 130, 180, 255),
-                    Color.argb(38, 8, 12, 24)
+                    Color.argb(58, 255, 255, 255),
+                    Color.argb(24, 110, 185, 255),
+                    Color.argb(210, 2, 4, 10)
                 ),
-                floatArrayOf(0f, 0.55f, 1f),
-                Shader.TileMode.CLAMP
-            )
-            glassSheenPaint.shader = LinearGradient(
-                cx, cy - innerOrbRadius, cx, cy,
-                Color.argb(60, 255, 255, 255),
-                Color.TRANSPARENT,
+                floatArrayOf(0f, 0.52f, 1f),
                 Shader.TileMode.CLAMP
             )
             glassRimPaint.shader = LinearGradient(
                 cx - innerOrbRadius, cy - innerOrbRadius,
                 cx + innerOrbRadius, cy + innerOrbRadius,
                 intArrayOf(
-                    Color.argb(170, 255, 255, 255),
-                    Color.argb(30, 255, 255, 255),
-                    Color.argb(110, 0, 229, 255)
+                    Color.argb(185, 255, 255, 255),
+                    Color.argb(35, 255, 255, 255),
+                    Color.argb(130, 0, 229, 255)
                 ),
                 floatArrayOf(0f, 0.5f, 1f),
                 Shader.TileMode.CLAMP
             )
         }
 
-        // Outer breathing liquid halo when active.
+        // Orbiting liquid spectrum ticks around the outer dial ring.
+        val tickCount = 28
+        val boostFactor = ((animatedBoost - 100f) / 400f).coerceIn(0f, 1f)
+        for (i in 0 until tickCount) {
+            val angleDeg = -225f + (i.toFloat() / (tickCount - 1)) * 270f
+            val rad = Math.toRadians(angleDeg.toDouble())
+            val wave = if (active) {
+                0.35f + 0.65f * abs(sin(timeSec * 3.8f + i * 0.45f))
+            } else {
+                0.2f
+            }
+            val barLen = dp(3f) + wave * dp(11f) * (0.35f + 0.65f * boostFactor)
+            val rStart = radius + dp(9f)
+            val rEnd = rStart + barLen
+            val x1 = cx + cos(rad).toFloat() * rStart
+            val y1 = cy + sin(rad).toFloat() * rStart
+            val x2 = cx + cos(rad).toFloat() * rEnd
+            val y2 = cy + sin(rad).toFloat() * rEnd
+
+            val lit = (i.toFloat() / (tickCount - 1)) <= boostFactor
+            spectrumPaint.color = when {
+                !active -> Color.argb(40, 180, 210, 240)
+                lit && animatedBoost > 340f -> Color.argb(185, 255, 110, 165)
+                lit -> Color.argb(185, 0, 229, 255)
+                else -> Color.argb(48, 255, 255, 255)
+            }
+            canvas.drawLine(x1, y1, x2, y2, spectrumPaint)
+        }
+
+        // Breathing outer halo when active.
         if (active) {
-            val pulse = 0.5f + 0.5f * sin(pulsePhase.toDouble()).toFloat()
-            val extra = dp(4f) + pulse * dp(6f) * (0.4f + 0.6f * (bassPercent / 100f))
-            pulseRingPaint.alpha = (45 + (pulse * 115)).toInt().coerceIn(0, 255)
-            pulseRingPaint.color = if (bassPercent >= 80) {
-                Color.parseColor("#FF4D8D")
+            val pulse = 0.5f + 0.5f * sin(timeSec * 3.2f)
+            val extra = dp(4f) + pulse * dp(4.5f) * (0.4f + 0.6f * (bassPercent / 100f))
+            pulseRingPaint.alpha = (45 + (pulse * 110)).toInt().coerceIn(0, 255)
+            pulseRingPaint.color = if (animatedBoost >= 350f) {
+                Color.parseColor("#FF5C8D")
             } else {
                 Color.parseColor("#00E5FF")
             }
             canvas.drawCircle(cx, cy, radius + extra, pulseRingPaint)
         }
 
-        // Inner frosted liquid glass sphere.
+        // Inner frosted sapphire glass sphere.
         canvas.drawCircle(cx, cy, innerOrbRadius, glassOrbPaint)
         canvas.drawCircle(cx, cy, innerOrbRadius, glassRimPaint)
 
-        // Track & active progress arc.
+        // Track & active boost arc (100%..500%).
         canvas.drawArc(arcRect, 135f, 270f, false, bgRingPaint)
-        val fraction = (boostPercent - 100) / 200f
-        val sweep = (fraction.coerceIn(0.03f, 1f)) * 270f
+        val sweep = (boostFactor.coerceIn(0.03f, 1f)) * 270f
         progressPaint.alpha = if (active) 255 else 95
         canvas.drawArc(arcRect, 135f, sweep, false, progressPaint)
 
-        // Center text readouts.
-        valuePaint.color = if (active) Color.WHITE else Color.argb(165, 220, 230, 255)
-        canvas.drawText("$boostPercent%", cx, cy + dp(4f), valuePaint)
+        // Center readouts.
+        valuePaint.color = if (active) Color.WHITE else Color.argb(170, 220, 230, 255)
+        canvas.drawText("${animatedBoost.roundToInt()}%", cx, cy + dp(4f), valuePaint)
 
         labelPaint.color = if (active) Color.parseColor("#7CF3FF") else Color.argb(150, 200, 212, 235)
-        canvas.drawText(if (active) "OCEAN SEAL ON" else "STANDBY", cx, cy - dp(29f), labelPaint)
+        canvas.drawText(if (active) "OCEAN SEAL ON" else "STANDBY", cx, cy - dp(28f), labelPaint)
 
         subPaint.color = if (active) Color.parseColor("#9CF2FF") else Color.argb(140, 185, 198, 222)
-        canvas.drawText("DEPTH $oceanDepthPercent% • SUB $bassPercent% • 3D $immersionPercent%", cx, cy + dp(27f), subPaint)
+        canvas.drawText("DEPTH $oceanDepthPercent% • SUB $bassPercent% • 3D $immersionPercent%", cx, cy + dp(26f), subPaint)
     }
 
     private fun dp(v: Float): Float = v * resources.displayMetrics.density

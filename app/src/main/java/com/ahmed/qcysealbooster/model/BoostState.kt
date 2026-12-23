@@ -5,10 +5,11 @@ package com.ahmed.qcysealbooster.model
  */
 data class BoostSettings(
     val masterEnabled: Boolean = false,
-    val boostPercent: Int = 215,          // 100..300
+    val boostPercent: Int = 215,          // 100..500
     val bassSlamPercent: Int = 65,        // 0..100 (felt sub-weight)
     val oceanDepthPercent: Int = 75,      // 0..100 (underwater silk absorption + liquid body)
     val immersionPercent: Int = 65,       // 0..100 (binaural wrap-around stage)
+    val amoledMode: Boolean = true,       // Pure #000000 OLED background + smoked sapphire glass
     val preset: BoostPreset = BoostPreset.OCEAN_IMMERSION,
     val limiterEnabled: Boolean = true,
     val rawOverdriveEnabled: Boolean = false,
@@ -22,10 +23,6 @@ data class BoostSettings(
     /**
      * Resolves 10 Pre-EQ band gains for cutoff frequencies:
      * [30, 55, 95, 175, 350, 750, 1500, 2800, 5500, 12000 Hz].
-     *
-     * Note how Ocean Depth smoothly rolls off upper-mids & highs (2.8 - 12 kHz) while
-     * keeping 95 - 350 Hz warm and connected, producing an enveloping underwater feel where
-     * sub-bass (30 - 55 Hz) is felt gently as physical depth rather than a loud kick spike.
      */
     fun resolveTenBandGainsDb(): FloatArray {
         val bassScale = 0.20f + (bassSlamPercent.coerceIn(0, 100) / 100f) * 0.80f
@@ -44,7 +41,6 @@ data class BoostSettings(
         val scaledWrap = (wrap * (0.55f + 0.45f * bassScale) + depthNorm * 0.8f).coerceIn(-4f, 7.5f)
         val scaledBody = (body + (depthNorm - 0.5f) * 1.4f).coerceIn(-3f, 4.0f)
 
-        // Ocean Depth adds smooth underwater high-frequency absorption without muddying vocals.
         val depthUpperOffset = -(depthNorm * 2.2f)
         val depthAirOffset = -(depthNorm * 3.0f)
 
@@ -55,7 +51,7 @@ data class BoostSettings(
         }
 
         val silkAir = if (preset == BoostPreset.CUSTOM) {
-            (airBase).coerceIn(-8.5f, 4f)
+            airBase.coerceIn(-8.5f, 4f)
         } else {
             (airBase * (0.35f + 0.65f * depthNorm) + depthAirOffset * 0.25f).coerceIn(-8.5f, 4f)
         }
@@ -63,16 +59,16 @@ data class BoostSettings(
         val midAir = ((upperSmooth * 0.45f) + (silkAir * 0.55f)).coerceIn(-7.5f, 3f)
 
         return floatArrayOf(
-            -2.5f,                                         // 0-30 Hz: sub-sonic rattle guard
-            scaledSub,                                     // 30-55 Hz: deep invisible ocean sub-weight
-            scaledPunch,                                   // 55-95 Hz: gentle kick foundation
-            scaledWrap,                                    // 95-175 Hz: warm liquid surround body
-            scaledBody,                                    // 175-350 Hz: enveloping inside-head fullness
-            (vocals * 0.5f + depthNorm * 0.4f).coerceIn(-3f, 4f), // 350-750 Hz: natural body
-            vocals.coerceIn(-6f, 6f),                      // 750-1500 Hz: intimate vocal core
-            upperSmooth,                                   // 1500-2800 Hz: velvet edge smoothing
-            midAir,                                        // 2800-5500 Hz: underwater sibilance melt
-            silkAir                                        // 5500-12000 Hz: deep ocean high roll-off
+            -2.5f,
+            scaledSub,
+            scaledPunch,
+            scaledWrap,
+            scaledBody,
+            (vocals * 0.5f + depthNorm * 0.4f).coerceIn(-3f, 4f),
+            vocals.coerceIn(-6f, 6f),
+            upperSmooth,
+            midAir,
+            silkAir
         )
     }
 }

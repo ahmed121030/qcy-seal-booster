@@ -92,8 +92,8 @@
 
                     <com.ahmed.qcysealbooster.ui.BoostMeterView
                         android:id="@+id/boostMeter"
-                        android:layout_width="204dp"
-                        android:layout_height="204dp" />
+                        android:layout_width="226dp"
+                        android:layout_height="226dp" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -386,6 +386,15 @@
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchAmoled"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="AMOLED Pure Black Mode (شاشات الأوليد)"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/switchLimiter"

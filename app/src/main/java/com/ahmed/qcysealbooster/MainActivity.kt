@@ -9,6 +9,10 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -27,6 +31,7 @@ import com.ahmed.qcysealbooster.model.BoostRuntimeStatus
 import com.ahmed.qcysealbooster.model.BoostSettings
 import com.ahmed.qcysealbooster.ui.LiquidGlassCardView
 import com.ahmed.qcysealbooster.ui.LiquidPillSlider
+import com.ahmed.qcysealbooster.ui.SliderEffectStyle
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -70,6 +75,7 @@ class MainActivity : AppCompatActivity() {
 
         applyEdgeToEdgePadding()
         setupLiquidGlassCards()
+        animateEntranceCards()
         configureSliders()
 
         BoostRepository.ensureInitialized(this)
@@ -124,16 +130,45 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun animateEntranceCards() {
+        val offsetPx = 28f * resources.displayMetrics.density
+        glassCards.forEachIndexed { index, card ->
+            card.alpha = 0f
+            card.translationY = offsetPx
+            card.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(index * 55L)
+                .setDuration(480L)
+                .setInterpolator(DecelerateInterpolator(2.0f))
+                .start()
+        }
+    }
+
+    private fun springTap(view: View) {
+        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        view.animate().cancel()
+        view.scaleX = 0.94f
+        view.scaleY = 0.94f
+        view.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(260L)
+            .setInterpolator(OvershootInterpolator(2.2f))
+            .start()
+    }
+
     private fun configureSliders() {
         binding.sliderBoost.configure(
             from = 100f,
-            to = 300f,
+            to = 500f,
             step = 1f,
             initial = 215f,
             label = "Loudness Boost",
             suffix = "%",
             startColor = Color.parseColor("#00D8FF"),
-            endColor = Color.parseColor("#5C6BFF")
+            endColor = Color.parseColor("#6D4AFF"),
+            style = SliderEffectStyle.SOUND_BOOST
         )
         binding.sliderOceanDepth.configure(
             from = 0f,
@@ -143,7 +178,8 @@ class MainActivity : AppCompatActivity() {
             label = "عمق البحر (Ocean Depth)",
             suffix = "%",
             startColor = Color.parseColor("#00B8D4"),
-            endColor = Color.parseColor("#4D79FF")
+            endColor = Color.parseColor("#2979FF"),
+            style = SliderEffectStyle.OCEAN_WAVES
         )
         binding.sliderBass.configure(
             from = 0f,
@@ -152,8 +188,9 @@ class MainActivity : AppCompatActivity() {
             initial = 65f,
             label = "بيز خفي عميق (Felt Sub)",
             suffix = "%",
-            startColor = Color.parseColor("#6D4AFF"),
-            endColor = Color.parseColor("#FF4D8D")
+            startColor = Color.parseColor("#7C4DFF"),
+            endColor = Color.parseColor("#FF4D8D"),
+            style = SliderEffectStyle.BASS_PULSE
         )
         binding.sliderImmersion.configure(
             from = 0f,
@@ -162,34 +199,40 @@ class MainActivity : AppCompatActivity() {
             initial = 65f,
             label = "جوا الأغنية (Binaural 3D)",
             suffix = "%",
-            startColor = Color.parseColor("#7C4DFF"),
-            endColor = Color.parseColor("#00E5FF")
+            startColor = Color.parseColor("#5C6BFF"),
+            endColor = Color.parseColor("#00E5FF"),
+            style = SliderEffectStyle.SPATIAL_ORBIT
         )
 
         binding.sliderEqSub.configure(
             from = -4f, to = 9f, step = 0.5f, initial = 6.0f,
             label = "Sub Weight (45 Hz)", suffix = " dB", plusSign = true,
-            startColor = Color.parseColor("#6D4AFF"), endColor = Color.parseColor("#FF4D8D")
+            startColor = Color.parseColor("#6D4AFF"), endColor = Color.parseColor("#FF4D8D"),
+            style = SliderEffectStyle.EQ_SHIMMER
         )
         binding.sliderEqPunch.configure(
             from = -4f, to = 8f, step = 0.5f, initial = 4.2f,
             label = "Kick Softness (80 Hz)", suffix = " dB", plusSign = true,
-            startColor = Color.parseColor("#FF5C8D"), endColor = Color.parseColor("#9C4DFF")
+            startColor = Color.parseColor("#FF5C8D"), endColor = Color.parseColor("#9C4DFF"),
+            style = SliderEffectStyle.EQ_SHIMMER
         )
         binding.sliderEqWarmth.configure(
             from = -4f, to = 7f, step = 0.5f, initial = 3.5f,
             label = "Liquid Body (140 Hz)", suffix = " dB", plusSign = true,
-            startColor = Color.parseColor("#7C4DFF"), endColor = Color.parseColor("#4DA6FF")
+            startColor = Color.parseColor("#7C4DFF"), endColor = Color.parseColor("#4DA6FF"),
+            style = SliderEffectStyle.EQ_SHIMMER
         )
         binding.sliderEqVocals.configure(
             from = -6f, to = 6f, step = 0.5f, initial = 0.5f,
             label = "Vocal Core (1 kHz)", suffix = " dB", plusSign = true,
-            startColor = Color.parseColor("#00C4FF"), endColor = Color.parseColor("#49F2B8")
+            startColor = Color.parseColor("#00C4FF"), endColor = Color.parseColor("#49F2B8"),
+            style = SliderEffectStyle.EQ_SHIMMER
         )
         binding.sliderEqAir.configure(
             from = -8f, to = 4f, step = 0.5f, initial = -5.2f,
             label = "Ocean Silk (Highs)", suffix = " dB", plusSign = true,
-            startColor = Color.parseColor("#00B8D4"), endColor = Color.parseColor("#00E5FF")
+            startColor = Color.parseColor("#00B8D4"), endColor = Color.parseColor("#00E5FF"),
+            style = SliderEffectStyle.EQ_SHIMMER
         )
     }
 
@@ -213,6 +256,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnHandPressMax.setOnClickListener {
+            springTap(it)
             val p = BoostPreset.OCEAN_IMMERSION
             BoostRepository.updateSettings(this) {
                 it.copy(
@@ -230,13 +274,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnPanicKill.setOnClickListener {
+            springTap(it)
             BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_PANIC_STOP)
             Toast.makeText(this, "Boost killed & bypassed", Toast.LENGTH_SHORT).show()
         }
 
         binding.sliderBoost.onValueChangedListener = { value, fromUser ->
             if (fromUser && !isProgrammaticUiUpdate) {
-                val pct = value.roundToInt().coerceIn(100, 300)
+                val pct = value.roundToInt().coerceIn(100, 500)
                 BoostRepository.updateSettings(this) { it.copy(boostPercent = pct) }
             }
         }
@@ -294,6 +339,11 @@ class MainActivity : AppCompatActivity() {
         bindEqSlider(binding.sliderEqVocals) { s, v -> s.copy(preset = BoostPreset.CUSTOM, customVocalsDb = v) }
         bindEqSlider(binding.sliderEqAir) { s, v -> s.copy(preset = BoostPreset.CUSTOM, customAirDb = v) }
 
+        binding.switchAmoled.setOnCheckedChangeListener { _, checked ->
+            if (isProgrammaticUiUpdate) return@setOnCheckedChangeListener
+            BoostRepository.updateSettings(this) { it.copy(amoledMode = checked) }
+        }
+
         binding.switchLimiter.setOnCheckedChangeListener { _, checked ->
             if (isProgrammaticUiUpdate) return@setOnCheckedChangeListener
             BoostRepository.updateSettings(this) { it.copy(limiterEnabled = checked) }
@@ -311,10 +361,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnPlayTest.setOnClickListener {
+            springTap(it)
             BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_TOGGLE_TEST_AUDIO)
         }
 
         binding.btnPickTrack.setOnClickListener {
+            springTap(it)
             pickAudioLauncher.launch(arrayOf("audio/*"))
         }
 
@@ -362,9 +414,10 @@ class MainActivity : AppCompatActivity() {
             binding.switchMaster.isChecked = s.masterEnabled
             binding.switchMaster.text = if (s.masterEnabled) "ON" else "OFF"
 
-            binding.liquidBackdrop.setActiveEnergy(
+            binding.liquidBackdrop.setVisualState(
                 s.masterEnabled,
-                maxOf(s.bassSlamPercent, s.oceanDepthPercent)
+                maxOf(s.bassSlamPercent, s.oceanDepthPercent),
+                s.amoledMode
             )
             binding.boostMeter.setMeterState(
                 s.boostPercent,
@@ -402,6 +455,7 @@ class MainActivity : AppCompatActivity() {
             binding.sliderEqAir.value =
                 if (s.preset == BoostPreset.CUSTOM) s.customAirDb else s.preset.oceanAirDb
 
+            binding.switchAmoled.isChecked = s.amoledMode
             binding.switchLimiter.isChecked = s.limiterEnabled
             binding.switchOverdrive.isChecked = s.rawOverdriveEnabled
             binding.switchGlobalMix.isChecked = s.globalMixEnabled

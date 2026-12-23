@@ -62,4 +62,22 @@ class BoostSettingsTest {
             assertTrue("Gain $gain out of clean range", gain in -8.5f..9.0f)
         }
     }
+
+    @Test
+    fun `500 percent boost keeps EQ curves cleanly bounded`() {
+        val turbo = BoostSettings(
+            masterEnabled = true,
+            boostPercent = 500,
+            bassSlamPercent = 100,
+            oceanDepthPercent = 100,
+            immersionPercent = 100,
+            amoledMode = true,
+            preset = BoostPreset.OCEAN_IMMERSION
+        )
+        val bands = turbo.resolveTenBandGainsDb()
+        assertEquals(10, bands.size)
+        bands.forEach { gain ->
+            assertTrue("Gain $gain exceeded clean bound at 500%", gain in -8.5f..9.0f)
+        }
+    }
 }

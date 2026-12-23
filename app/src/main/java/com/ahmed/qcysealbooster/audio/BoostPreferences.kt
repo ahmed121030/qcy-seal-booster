@@ -14,10 +14,11 @@ class BoostPreferences(context: Context) {
     fun load(): BoostSettings {
         return BoostSettings(
             masterEnabled = prefs.getBoolean(KEY_MASTER_ENABLED, false),
-            boostPercent = prefs.getInt(KEY_BOOST_PERCENT, 215).coerceIn(100, 300),
+            boostPercent = prefs.getInt(KEY_BOOST_PERCENT, 215).coerceIn(100, 500),
             bassSlamPercent = prefs.getInt(KEY_BASS_SLAM, 65).coerceIn(0, 100),
             oceanDepthPercent = prefs.getInt(KEY_OCEAN_DEPTH, 75).coerceIn(0, 100),
             immersionPercent = prefs.getInt(KEY_IMMERSION, 65).coerceIn(0, 100),
+            amoledMode = prefs.getBoolean(KEY_AMOLED_MODE, true),
             preset = BoostPreset.fromId(prefs.getString(KEY_PRESET, BoostPreset.OCEAN_IMMERSION.id)),
             limiterEnabled = prefs.getBoolean(KEY_LIMITER, true),
             rawOverdriveEnabled = prefs.getBoolean(KEY_RAW_OVERDRIVE, false),
@@ -37,6 +38,7 @@ class BoostPreferences(context: Context) {
             .putInt(KEY_BASS_SLAM, settings.bassSlamPercent)
             .putInt(KEY_OCEAN_DEPTH, settings.oceanDepthPercent)
             .putInt(KEY_IMMERSION, settings.immersionPercent)
+            .putBoolean(KEY_AMOLED_MODE, settings.amoledMode)
             .putString(KEY_PRESET, settings.preset.id)
             .putBoolean(KEY_LIMITER, settings.limiterEnabled)
             .putBoolean(KEY_RAW_OVERDRIVE, settings.rawOverdriveEnabled)
@@ -50,12 +52,13 @@ class BoostPreferences(context: Context) {
     }
 
     private companion object {
-        const val PREFS_NAME = "qcy_seal_booster_prefs_v3"
+        const val PREFS_NAME = "qcy_seal_booster_prefs_v35"
         const val KEY_MASTER_ENABLED = "master_enabled"
         const val KEY_BOOST_PERCENT = "boost_percent"
         const val KEY_BASS_SLAM = "bass_slam"
         const val KEY_OCEAN_DEPTH = "ocean_depth"
         const val KEY_IMMERSION = "immersion_percent"
+        const val KEY_AMOLED_MODE = "amoled_mode"
         const val KEY_PRESET = "preset"
         const val KEY_LIMITER = "limiter"
         const val KEY_RAW_OVERDRIVE = "raw_overdrive"

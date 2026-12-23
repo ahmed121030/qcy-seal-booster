@@ -9,14 +9,10 @@ import com.ahmed.qcysealbooster.model.BoostSettings
 import kotlin.math.roundToInt
 
 /**
- * Clean Ocean-Depth DSP engine for a single audio session.
+ * Clean Ocean-Depth DSP engine supporting smooth perceived gain up to 500%.
  *
- * Tunes DynamicsProcessing for warm, enveloping underwater depth ("listening inside an ocean"):
- * - Sub-30Hz cut prevents physical Bluetooth driver buzz
- * - Gentle slow-attack low band compression creates subtle felt sub-weight without obvious boom
- * - Warm mid-band glue brings the core of the song inside the head
- * - High-band negative postGain + silk EQ slope tucks sharp treble smoothly under water
- * - Binaural Virtualizer wraps the stage around the listener
+ * Uses a two-stage curve above 300% that raises average dynamics smoothly via multi-band
+ * compression while keeping the output cushion limiter strictly at the end to prevent buzz.
  */
 class DspSessionEngine(
     val sessionId: Int,
@@ -75,7 +71,7 @@ class DspSessionEngine(
 
         engineLabel = buildString {
             if (usingDp) {
-                append("Ocean Seal DSP")
+                append("Ocean 500% DSP")
                 if (virtualizer != null && settings.immersionPercent > 0) append(" + Binaural 3D")
                 if (settings.rawOverdriveEnabled) append(" + Overdrive")
             } else if (loudnessEnhancer != null || bassBoost != null) {
@@ -110,15 +106,17 @@ class DspSessionEngine(
 
     private fun configureDynamicsProcessing(settings: BoostSettings) {
         val dp = dynamicsProcessing ?: return
-        val boostNorm = ((settings.boostPercent - 100).coerceIn(0, 200)) / 200f
+        val boostPct = settings.boostPercent.coerceIn(100, 500)
+        // 0..1 across 100..300%, and 0..1 extra across 300..500%.
+        val baseNorm = ((boostPct - 100).coerceIn(0, 200)) / 200f
+        val turboNorm = ((boostPct - 300).coerceIn(0, 200)) / 200f
         val bassNorm = settings.bassSlamPercent.coerceIn(0, 100) / 100f
         val depthNorm = settings.oceanDepthPercent.coerceIn(0, 100) / 100f
 
-        // Smooth headroom-safe input drive (max +3.5 dB) keeps dynamics warm & fluid.
-        val inputGainDb = boostNorm * 3.5f
+        // Input drive reaches +3.5 dB at 300% and smoothly up to +6.8 dB at 500%.
+        val inputGainDb = (baseNorm * 3.5f) + (turboNorm * 3.3f)
         dp.setInputGainAllChannelsTo(inputGainDb)
 
-        // Single calibrated Pre-EQ applying the Ocean Depth silk slope & invisible felt sub.
         val tenBandGains = settings.resolveTenBandGainsDb()
         val preEq = DynamicsProcessing.Eq(true, true, BAND_FREQUENCIES.size)
         for (i in BAND_FREQUENCIES.indices) {
@@ -126,22 +124,24 @@ class DspSessionEngine(
         }
         dp.setPreEqAllChannelsTo(preEq)
 
-        // 3-Band MBC tuned for liquid continuous weight and submerged treble smoothness.
+        // 3-Band MBC lifts average perceived loudness cleanly up to 500% without harsh clipping.
         val mbc = DynamicsProcessing.Mbc(true, true, MBC_CUTOFFS.size)
-        val lowPostGain = (0.8f + (boostNorm * 2.2f) + (bassNorm * 1.2f)).coerceAtMost(4.0f)
-        val midPostGain = (0.8f + (boostNorm * 3.2f) + (depthNorm * 1.0f)).coerceAtMost(4.5f)
-        // High band ducks subtly as Ocean Depth rises so surface brightness melts smoothly.
-        val highPostGain = (-depthNorm * 3.2f + (boostNorm * 0.6f)).coerceIn(-3.5f, 0.5f)
+        val lowPostGain = (0.8f + (baseNorm * 2.2f) + (turboNorm * 2.0f) + (bassNorm * 1.1f))
+            .coerceAtMost(5.8f)
+        val midPostGain = (0.8f + (baseNorm * 3.2f) + (turboNorm * 2.8f) + (depthNorm * 0.9f))
+            .coerceAtMost(6.8f)
+        val highPostGain = (-depthNorm * 3.2f + (baseNorm * 0.5f) + (turboNorm * 1.0f))
+            .coerceIn(-3.5f, 1.2f)
 
-        val lowThreshold = -20f - (boostNorm * 4f) - (bassNorm * 2f)
-        val midThreshold = -18f - (boostNorm * 5f)
-        val highThreshold = -15f - (depthNorm * 5f)
+        val lowThreshold = -20f - (baseNorm * 4f) - (turboNorm * 5f) - (bassNorm * 2f)
+        val midThreshold = -18f - (baseNorm * 5f) - (turboNorm * 6f)
+        val highThreshold = -15f - (depthNorm * 5f) - (turboNorm * 3f)
 
         mbc.setBand(
             0,
             DynamicsProcessing.MbcBand(
                 true, MBC_CUTOFFS[0],
-                35f, 180f, 1.65f + (bassNorm * 0.35f), lowThreshold, 10f,
+                32f, 175f, 1.65f + (bassNorm * 0.35f) + (turboNorm * 0.55f), lowThreshold, 10f,
                 -90f, 1.0f, 0f, lowPostGain
             )
         )
@@ -149,7 +149,7 @@ class DspSessionEngine(
             1,
             DynamicsProcessing.MbcBand(
                 true, MBC_CUTOFFS[1],
-                18f, 140f, 1.75f + (boostNorm * 0.45f), midThreshold, 9f,
+                16f, 130f, 1.75f + (baseNorm * 0.45f) + (turboNorm * 0.75f), midThreshold, 9f,
                 -90f, 1.0f, 0f, midPostGain
             )
         )
@@ -157,21 +157,23 @@ class DspSessionEngine(
             2,
             DynamicsProcessing.MbcBand(
                 true, MBC_CUTOFFS[2],
-                10f, 110f, 1.6f + (depthNorm * 0.4f), highThreshold, 8f,
+                10f, 105f, 1.6f + (depthNorm * 0.4f) + (turboNorm * 0.4f), highThreshold, 8f,
                 -90f, 1.0f, 0f, highPostGain
             )
         )
         dp.setMbcAllChannelsTo(mbc)
 
-        // Silky analog-cushion limiter eliminates any chance of buzz or harsh peak saturation.
+        // Analog cushion limiter tightens gracefully at 300-500% so waveforms stay clean.
+        val limiterRatio = 5.5f + (turboNorm * 3.0f)
+        val limiterThreshold = -2.4f + (turboNorm * 0.7f) // -2.4 dB -> -1.7 dB
         val limiter = DynamicsProcessing.Limiter(
             true,
             settings.limiterEnabled,
             0,
-            3.0f,
-            110.0f,
-            5.5f,
-            -2.4f,
+            2.2f,
+            100.0f,
+            limiterRatio,
+            limiterThreshold,
             0.0f
         )
         dp.setLimiterAllChannelsTo(limiter)
@@ -196,7 +198,6 @@ class DspSessionEngine(
         val virt = virtualizer ?: return
         try {
             if (virt.strengthSupported) {
-                // Up to 800/1000 works smoothly when paired with Ocean Depth treble damping.
                 val strength = ((settings.immersionPercent.coerceIn(0, 100) / 100f) * 800f)
                     .roundToInt()
                     .toShort()
@@ -220,8 +221,8 @@ class DspSessionEngine(
         }
         val le = loudnessEnhancer ?: return
         try {
-            val boostNorm = ((settings.boostPercent - 100).coerceIn(0, 200)) / 200f
-            val maxMillibels = if (isFallback) 850f else 400f
+            val boostNorm = ((settings.boostPercent - 100).coerceIn(0, 400)) / 400f
+            val maxMillibels = if (isFallback) 1100f else 550f
             le.setTargetGain((boostNorm * maxMillibels).roundToInt())
             le.enabled = true
         } catch (t: Throwable) {

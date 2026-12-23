@@ -4,7 +4,7 @@
         <item name="colorPrimary">@color/accent_cyan</item>
         <item name="colorOnPrimary">@color/bg_dark</item>
         <item name="colorSecondary">@color/accent_bass</item>
-        <item name="android:windowBackground">@color/bg_dark</item>
+        <item name="android:windowBackground">#000000</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

@@ -16,13 +16,7 @@ import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 
 /**
- * Apple iOS 26 "Liquid Glass" card container.
- *
- * Uses an AGSL RuntimeShader on Android 13+ (API 33+) to render:
- * 1) Multi-tap frosted backdrop diffusion synced to the card's live screen coordinates,
- * 2) Curved SDF edge refraction & subtle optical chromatic dispersion along the glass rim,
- * 3) Translucent liquid-tint body and crisp diagonal specular highlight bezel.
- * Child views render cleanly above the glass without getting blurred.
+ * Apple iOS 26 "Liquid Glass" card container with AMOLED obsidian tint support.
  */
 class LiquidGlassCardView @JvmOverloads constructor(
     context: Context,
@@ -85,22 +79,31 @@ class LiquidGlassCardView @JvmOverloads constructor(
             shader.setFloatUniform("uScreenSize", screenW, screenH)
             shader.setFloatUniform("uTime", backdrop.currentTimeSec())
             shader.setFloatUniform("uPulse", backdrop.currentPulse())
+            shader.setFloatUniform("uAmoled", backdrop.currentAmoled())
             shader.setFloatUniform("uRadius", cornerRadiusPx)
 
             fillPaint.shader = shader
             rectF.set(0f, 0f, w, h)
             canvas.drawRoundRect(rectF, cornerRadiusPx, cornerRadiusPx, fillPaint)
         } else {
-            // Fallback frosted glass gradient + specular rim for API 28-32.
+            val isAmoled = (backdrop?.currentAmoled() ?: 1f) > 0.5f
             rectF.set(0f, 0f, w, h)
             fillPaint.shader = LinearGradient(
                 0f, 0f, w * 0.4f, h,
-                intArrayOf(
-                    Color.argb(46, 255, 255, 255),
-                    Color.argb(20, 220, 235, 255),
-                    Color.argb(14, 15, 22, 38)
-                ),
-                floatArrayOf(0f, 0.45f, 1f),
+                if (isAmoled) {
+                    intArrayOf(
+                        Color.argb(34, 255, 255, 255),
+                        Color.argb(14, 170, 215, 255),
+                        Color.argb(215, 0, 0, 0)
+                    )
+                } else {
+                    intArrayOf(
+                        Color.argb(46, 255, 255, 255),
+                        Color.argb(20, 220, 235, 255),
+                        Color.argb(14, 15, 22, 38)
+                    )
+                },
+                floatArrayOf(0f, 0.42f, 1f),
                 Shader.TileMode.CLAMP
             )
             canvas.drawRoundRect(rectF, cornerRadiusPx, cornerRadiusPx, fillPaint)
@@ -108,10 +111,10 @@ class LiquidGlassCardView @JvmOverloads constructor(
             rimPaint.shader = LinearGradient(
                 0f, 0f, w, h,
                 intArrayOf(
-                    Color.argb(155, 255, 255, 255),
-                    Color.argb(35, 160, 230, 255),
-                    Color.argb(18, 255, 255, 255),
-                    Color.argb(90, 255, 255, 255)
+                    Color.argb(165, 255, 255, 255),
+                    Color.argb(40, 140, 230, 255),
+                    Color.argb(20, 255, 255, 255),
+                    Color.argb(95, 255, 255, 255)
                 ),
                 floatArrayOf(0f, 0.35f, 0.7f, 1f),
                 Shader.TileMode.CLAMP
@@ -131,6 +134,7 @@ class LiquidGlassCardView @JvmOverloads constructor(
             uniform float2 uScreenSize;
             uniform float uTime;
             uniform float uPulse;
+            uniform float uAmoled;
             uniform float uRadius;
             """ + LiquidBackdropView.FLUID_FIELD_FN + """
 
@@ -139,14 +143,14 @@ class LiquidGlassCardView @JvmOverloads constructor(
                 return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
             }
 
-            float3 sampleFrostedField(float2 screenPx, float t, float pulse) {
+            float3 sampleFrostedField(float2 screenPx, float t, float pulse, float amoled) {
                 float2 uv = screenPx / uScreenSize;
                 float2 blurStep = float2(28.0, 28.0) / uScreenSize;
-                float3 sum = evalAuroraField(uv, t, pulse) * 0.32;
-                sum += evalAuroraField(uv + float2(blurStep.x, 0.0), t, pulse) * 0.17;
-                sum += evalAuroraField(uv - float2(blurStep.x, 0.0), t, pulse) * 0.17;
-                sum += evalAuroraField(uv + float2(0.0, blurStep.y), t, pulse) * 0.17;
-                sum += evalAuroraField(uv - float2(0.0, blurStep.y), t, pulse) * 0.17;
+                float3 sum = evalAuroraField(uv, t, pulse, amoled) * 0.32;
+                sum += evalAuroraField(uv + float2(blurStep.x, 0.0), t, pulse, amoled) * 0.17;
+                sum += evalAuroraField(uv - float2(blurStep.x, 0.0), t, pulse, amoled) * 0.17;
+                sum += evalAuroraField(uv + float2(0.0, blurStep.y), t, pulse, amoled) * 0.17;
+                sum += evalAuroraField(uv - float2(0.0, blurStep.y), t, pulse, amoled) * 0.17;
                 return sum;
             }
 
@@ -155,33 +159,32 @@ class LiquidGlassCardView @JvmOverloads constructor(
                 float2 centered = fragCoord - halfSize;
                 float dist = sdRoundedRect(centered, halfSize, uRadius);
 
-                // Approximate surface normal for curved glass edge refraction.
                 float2 normDir = normalize(centered + float2(0.0001));
                 float edgeBand = smoothstep(-28.0, 0.0, dist);
                 float2 refractedPx = uOrigin + fragCoord - normDir * (edgeBand * 22.0);
 
-                // Subtle chromatic aberration right at the curved liquid glass rim.
-                float3 baseFrosted = sampleFrostedField(refractedPx, uTime, uPulse);
-                float3 redShift = sampleFrostedField(refractedPx + normDir * (edgeBand * 5.0), uTime, uPulse);
-                float3 blueShift = sampleFrostedField(refractedPx - normDir * (edgeBand * 5.0), uTime, uPulse);
+                float3 baseFrosted = sampleFrostedField(refractedPx, uTime, uPulse, uAmoled);
+                float3 redShift = sampleFrostedField(refractedPx + normDir * (edgeBand * 5.0), uTime, uPulse, uAmoled);
+                float3 blueShift = sampleFrostedField(refractedPx - normDir * (edgeBand * 5.0), uTime, uPulse, uAmoled);
                 float3 glassBg = float3(redShift.r, baseFrosted.g, blueShift.b);
 
-                // Dark-mode iOS Liquid Glass translucent tint (rich depth + subtle ice sheen).
                 float topGlow = clamp(1.0 - (fragCoord.y / max(uCardSize.y, 1.0)), 0.001, 1.0);
-                float3 tint = mix(float3(0.06, 0.08, 0.14), float3(0.92, 0.96, 1.0), 0.11 + 0.09 * pow(topGlow, 1.6));
-                float3 body = mix(glassBg * 1.18, tint, 0.42);
+                float3 regularTint = mix(float3(0.06, 0.08, 0.14), float3(0.92, 0.96, 1.0), 0.11 + 0.09 * pow(topGlow, 1.6));
+                float3 amoledTint = mix(float3(0.008, 0.010, 0.018), float3(0.86, 0.94, 1.0), 0.06 + 0.08 * pow(topGlow, 1.8));
+                float3 tint = mix(regularTint, amoledTint, uAmoled);
+                float mixRatio = mix(0.42, 0.56, uAmoled);
+                float3 body = mix(glassBg * 1.15, tint, mixRatio);
 
-                // Inner edge sheen + diagonal specular rim light (iOS 26 highlight).
                 float2 dirUV = centered / max(halfSize, float2(1.0));
                 float diagLight = clamp(0.65 - (dirUV.x * 0.45 + dirUV.y * 0.55), 0.001, 1.0);
                 float backLight = clamp(0.45 + (dirUV.x * 0.35 + dirUV.y * 0.45), 0.001, 1.0);
                 float rimMask = smoothstep(-3.2, -0.4, dist) * (1.0 - smoothstep(-0.4, 1.0, dist));
                 float innerGlow = smoothstep(-18.0, -1.5, dist) * 0.10;
 
-                float specular = rimMask * (0.28 + 0.58 * pow(diagLight, 1.4) + 0.22 * pow(backLight, 2.0));
+                float specular = rimMask * (0.30 + 0.62 * pow(diagLight, 1.4) + 0.24 * pow(backLight, 2.0));
                 float3 finalCol = body + float3(0.88, 0.95, 1.0) * (specular + innerGlow * diagLight);
 
-                return half4(clamp(finalCol, 0.0, 1.0), 0.94);
+                return half4(clamp(finalCol, 0.0, 1.0), 0.95);
             }
         """
     }
