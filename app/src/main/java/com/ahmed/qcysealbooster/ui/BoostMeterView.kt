@@ -26,9 +26,10 @@ class BoostMeterView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
-    private var boostPercent: Int = 225
-    private var bassPercent: Int = 85
-    private var immersionPercent: Int = 45
+    private var boostPercent: Int = 215
+    private var bassPercent: Int = 65
+    private var oceanDepthPercent: Int = 75
+    private var immersionPercent: Int = 65
     private var active: Boolean = false
     private var pulsePhase: Float = 0f
 
@@ -90,9 +91,16 @@ class BoostMeterView @JvmOverloads constructor(
         }
     }
 
-    fun setMeterState(boostPercent: Int, bassPercent: Int, immersionPercent: Int, active: Boolean) {
+    fun setMeterState(
+        boostPercent: Int,
+        bassPercent: Int,
+        oceanDepthPercent: Int,
+        immersionPercent: Int,
+        active: Boolean
+    ) {
         this.boostPercent = boostPercent.coerceIn(100, 300)
         this.bassPercent = bassPercent.coerceIn(0, 100)
+        this.oceanDepthPercent = oceanDepthPercent.coerceIn(0, 100)
         this.immersionPercent = immersionPercent.coerceIn(0, 100)
         val wasActive = this.active
         this.active = active
@@ -192,10 +200,10 @@ class BoostMeterView @JvmOverloads constructor(
         canvas.drawText("$boostPercent%", cx, cy + dp(4f), valuePaint)
 
         labelPaint.color = if (active) Color.parseColor("#7CF3FF") else Color.argb(150, 200, 212, 235)
-        canvas.drawText(if (active) "SEAL ACTIVE" else "STANDBY", cx, cy - dp(29f), labelPaint)
+        canvas.drawText(if (active) "OCEAN SEAL ON" else "STANDBY", cx, cy - dp(29f), labelPaint)
 
-        subPaint.color = if (active) Color.parseColor("#FF80AB") else Color.argb(140, 185, 198, 222)
-        canvas.drawText("SEAL $bassPercent% • 3D $immersionPercent%", cx, cy + dp(27f), subPaint)
+        subPaint.color = if (active) Color.parseColor("#9CF2FF") else Color.argb(140, 185, 198, 222)
+        canvas.drawText("DEPTH $oceanDepthPercent% • SUB $bassPercent% • 3D $immersionPercent%", cx, cy + dp(27f), subPaint)
     }
 
     private fun dp(v: Float): Float = v * resources.displayMetrics.density

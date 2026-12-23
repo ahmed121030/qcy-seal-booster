@@ -129,57 +129,67 @@ class MainActivity : AppCompatActivity() {
             from = 100f,
             to = 300f,
             step = 1f,
-            initial = 225f,
+            initial = 215f,
             label = "Loudness Boost",
             suffix = "%",
             startColor = Color.parseColor("#00D8FF"),
             endColor = Color.parseColor("#5C6BFF")
         )
+        binding.sliderOceanDepth.configure(
+            from = 0f,
+            to = 100f,
+            step = 1f,
+            initial = 75f,
+            label = "عمق البحر (Ocean Depth)",
+            suffix = "%",
+            startColor = Color.parseColor("#00B8D4"),
+            endColor = Color.parseColor("#4D79FF")
+        )
         binding.sliderBass.configure(
             from = 0f,
             to = 100f,
             step = 1f,
-            initial = 85f,
-            label = "Bass Seal Pressure",
+            initial = 65f,
+            label = "بيز خفي عميق (Felt Sub)",
             suffix = "%",
-            startColor = Color.parseColor("#FF4D8D"),
-            endColor = Color.parseColor("#FF7A59")
+            startColor = Color.parseColor("#6D4AFF"),
+            endColor = Color.parseColor("#FF4D8D")
         )
         binding.sliderImmersion.configure(
             from = 0f,
             to = 100f,
             step = 1f,
-            initial = 45f,
-            label = "جوا الأغنية (3D Immersion)",
+            initial = 65f,
+            label = "جوا الأغنية (Binaural 3D)",
             suffix = "%",
             startColor = Color.parseColor("#7C4DFF"),
             endColor = Color.parseColor("#00E5FF")
         )
 
         binding.sliderEqSub.configure(
-            from = -4f, to = 10f, step = 0.5f, initial = 8.5f,
-            label = "Sub-Bass (45 Hz)", suffix = " dB", plusSign = true,
-            startColor = Color.parseColor("#FF4D8D"), endColor = Color.parseColor("#FF7A59")
+            from = -4f, to = 9f, step = 0.5f, initial = 6.0f,
+            label = "Sub Weight (45 Hz)", suffix = " dB", plusSign = true,
+            startColor = Color.parseColor("#6D4AFF"), endColor = Color.parseColor("#FF4D8D")
         )
         binding.sliderEqPunch.configure(
-            from = -4f, to = 9.5f, step = 0.5f, initial = 7.5f,
-            label = "Seal Punch (80 Hz)", suffix = " dB", plusSign = true,
+            from = -4f, to = 8f, step = 0.5f, initial = 4.2f,
+            label = "Kick Softness (80 Hz)", suffix = " dB", plusSign = true,
             startColor = Color.parseColor("#FF5C8D"), endColor = Color.parseColor("#9C4DFF")
         )
         binding.sliderEqWarmth.configure(
             from = -4f, to = 7f, step = 0.5f, initial = 3.5f,
-            label = "Warm Wrap (130 Hz)", suffix = " dB", plusSign = true,
+            label = "Liquid Body (140 Hz)", suffix = " dB", plusSign = true,
             startColor = Color.parseColor("#7C4DFF"), endColor = Color.parseColor("#4DA6FF")
         )
         binding.sliderEqVocals.configure(
-            from = -6f, to = 6f, step = 0.5f, initial = 1.0f,
+            from = -6f, to = 6f, step = 0.5f, initial = 0.5f,
             label = "Vocal Core (1 kHz)", suffix = " dB", plusSign = true,
             startColor = Color.parseColor("#00C4FF"), endColor = Color.parseColor("#49F2B8")
         )
         binding.sliderEqAir.configure(
-            from = -6f, to = 5f, step = 0.5f, initial = -0.5f,
-            label = "Silk Air (10 kHz)", suffix = " dB", plusSign = true,
-            startColor = Color.parseColor("#49F2B8"), endColor = Color.parseColor("#00E5FF")
+            from = -8f, to = 4f, step = 0.5f, initial = -5.2f,
+            label = "Ocean Silk (Highs)", suffix = " dB", plusSign = true,
+            startColor = Color.parseColor("#00B8D4"), endColor = Color.parseColor("#00E5FF")
         )
     }
 
@@ -203,13 +213,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnHandPressMax.setOnClickListener {
-            val p = BoostPreset.HAND_PRESS_SEAL
+            val p = BoostPreset.OCEAN_IMMERSION
             BoostRepository.updateSettings(this) {
                 it.copy(
                     masterEnabled = true,
                     preset = p,
                     boostPercent = p.defaultBoostPercent,
                     bassSlamPercent = p.defaultBassPercent,
+                    oceanDepthPercent = p.defaultOceanDepthPercent,
                     immersionPercent = p.defaultImmersionPercent,
                     limiterEnabled = true,
                     rawOverdriveEnabled = false
@@ -230,6 +241,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        binding.sliderOceanDepth.onValueChangedListener = { value, fromUser ->
+            if (fromUser && !isProgrammaticUiUpdate) {
+                val pct = value.roundToInt().coerceIn(0, 100)
+                BoostRepository.updateSettings(this) { it.copy(oceanDepthPercent = pct) }
+            }
+        }
+
         binding.sliderBass.onValueChangedListener = { value, fromUser ->
             if (fromUser && !isProgrammaticUiUpdate) {
                 val pct = value.roundToInt().coerceIn(0, 100)
@@ -247,12 +265,12 @@ class MainActivity : AppCompatActivity() {
         binding.chipGroupPresets.setOnCheckedStateChangeListener { _, checkedIds ->
             if (isProgrammaticUiUpdate || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
             val preset = when (checkedIds.first()) {
+                R.id.chipOceanDepth -> BoostPreset.OCEAN_IMMERSION
                 R.id.chipHandPress -> BoostPreset.HAND_PRESS_SEAL
-                R.id.chipInside3D -> BoostPreset.DEEP_IMMERSION
-                R.id.chipSubQuake -> BoostPreset.SUB_QUAKE
+                R.id.chipSubtleWeight -> BoostPreset.SUBTLE_WEIGHT
                 R.id.chipCleanLoud -> BoostPreset.CLEAN_LOUDNESS
                 R.id.chipCustom -> BoostPreset.CUSTOM
-                else -> BoostPreset.HAND_PRESS_SEAL
+                else -> BoostPreset.OCEAN_IMMERSION
             }
             BoostRepository.updateSettings(this) { current ->
                 if (preset == BoostPreset.CUSTOM) {
@@ -262,6 +280,7 @@ class MainActivity : AppCompatActivity() {
                         preset = preset,
                         boostPercent = preset.defaultBoostPercent,
                         bassSlamPercent = preset.defaultBassPercent,
+                        oceanDepthPercent = preset.defaultOceanDepthPercent,
                         immersionPercent = preset.defaultImmersionPercent
                     )
                 }
@@ -343,23 +362,28 @@ class MainActivity : AppCompatActivity() {
             binding.switchMaster.isChecked = s.masterEnabled
             binding.switchMaster.text = if (s.masterEnabled) "ON" else "OFF"
 
-            binding.liquidBackdrop.setActiveEnergy(s.masterEnabled, s.bassSlamPercent)
+            binding.liquidBackdrop.setActiveEnergy(
+                s.masterEnabled,
+                maxOf(s.bassSlamPercent, s.oceanDepthPercent)
+            )
             binding.boostMeter.setMeterState(
                 s.boostPercent,
                 s.bassSlamPercent,
+                s.oceanDepthPercent,
                 s.immersionPercent,
                 s.masterEnabled
             )
 
             binding.sliderBoost.value = s.boostPercent.toFloat()
+            binding.sliderOceanDepth.value = s.oceanDepthPercent.toFloat()
             binding.sliderBass.value = s.bassSlamPercent.toFloat()
             binding.sliderImmersion.value = s.immersionPercent.toFloat()
 
             binding.tvPresetSubtitle.text = s.preset.subtitle
             val chipId = when (s.preset) {
+                BoostPreset.OCEAN_IMMERSION -> R.id.chipOceanDepth
                 BoostPreset.HAND_PRESS_SEAL -> R.id.chipHandPress
-                BoostPreset.DEEP_IMMERSION -> R.id.chipInside3D
-                BoostPreset.SUB_QUAKE -> R.id.chipSubQuake
+                BoostPreset.SUBTLE_WEIGHT -> R.id.chipSubtleWeight
                 BoostPreset.CLEAN_LOUDNESS -> R.id.chipCleanLoud
                 BoostPreset.CUSTOM -> R.id.chipCustom
             }
@@ -376,7 +400,7 @@ class MainActivity : AppCompatActivity() {
             binding.sliderEqVocals.value =
                 if (s.preset == BoostPreset.CUSTOM) s.customVocalsDb else s.preset.vocalsDb
             binding.sliderEqAir.value =
-                if (s.preset == BoostPreset.CUSTOM) s.customAirDb else s.preset.silkAirDb
+                if (s.preset == BoostPreset.CUSTOM) s.customAirDb else s.preset.oceanAirDb
 
             binding.switchLimiter.isChecked = s.limiterEnabled
             binding.switchOverdrive.isChecked = s.rawOverdriveEnabled
