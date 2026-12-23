@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Foreground service keeping DSP hooks, session tracking, and test audio active in background.
+ * Foreground service keeping DSP hooks, Slowed+Reverb in-app playback, and session tracking live.
  */
 class BoostForegroundService : Service() {
 
@@ -108,9 +108,14 @@ class BoostForegroundService : Service() {
             onSessionClosed = { sessionId ->
                 removeSessionEngine(sessionId)
             },
-            onPlaybackChanged = { playing, label ->
+            onPlaybackChanged = { playing, label, speedLabel, reverbLabel ->
                 BoostRepository.updateRuntime {
-                    it.copy(testAudioPlaying = playing, testAudioSourceLabel = label)
+                    it.copy(
+                        testAudioPlaying = playing,
+                        testAudioSourceLabel = label,
+                        activeSpeedLabel = speedLabel,
+                        reverbStatusLabel = reverbLabel
+                    )
                 }
                 updateNotificationIfNeeded()
             }
@@ -125,6 +130,7 @@ class BoostForegroundService : Service() {
         serviceScope.launch {
             BoostRepository.settings.collectLatest { settings ->
                 syncAllEngines(settings)
+                testPlayer.updateLiveSettings(settings)
                 updateNotificationIfNeeded()
             }
         }
@@ -133,6 +139,7 @@ class BoostForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ensureForeground()
 
+        val settings = BoostRepository.settings.value
         when (intent?.action) {
             ACTION_PANIC_STOP -> {
                 testPlayer.stop()
@@ -146,14 +153,14 @@ class BoostForegroundService : Service() {
                 BoostRepository.updateSettings(this) { it.copy(masterEnabled = !it.masterEnabled) }
             }
             ACTION_TOGGLE_TEST_AUDIO -> {
-                testPlayer.toggle()
+                testPlayer.toggle(settings)
             }
             ACTION_SET_CUSTOM_TRACK -> {
                 val uriStr = intent.getStringExtra(EXTRA_TRACK_URI)
                 val label = intent.getStringExtra(EXTRA_TRACK_LABEL) ?: "Local Track"
                 if (!uriStr.isNullOrBlank()) {
                     testPlayer.setCustomTrack(Uri.parse(uriStr), label)
-                    testPlayer.start()
+                    testPlayer.start(settings)
                 }
             }
             ACTION_CLEAR_CUSTOM_TRACK -> {
@@ -324,7 +331,7 @@ class BoostForegroundService : Service() {
             "QCY Seal Booster DSP",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Keeps headphone bass and volume boost active in background"
+            description = "Keeps headphone ocean bass, boost, and Slowed+Reverb active in background"
             setShowBadge(false)
         }
         notificationManager.createNotificationChannel(channel)
@@ -354,15 +361,16 @@ class BoostForegroundService : Service() {
         )
 
         val title = if (settings.masterEnabled) {
-            "Boost ON • ${settings.boostPercent}% | Bass ${settings.bassSlamPercent}%"
+            "Boost ON • ${settings.boostPercent}% | Depth ${settings.oceanDepthPercent}%"
         } else {
             "Boost Bypassed • Standby"
         }
 
+        val speedTag = "${"%.2f".format(settings.playbackSpeed)}x"
         val text = if (settings.masterEnabled) {
-            "${settings.preset.title} • Tap to tune"
+            "${settings.preset.title} • $speedTag | Reverb ${settings.reverbPercent}%"
         } else {
-            "Tap Toggle to re-enable headphone boost"
+            "Tap Enable to resume Ocean Seal DSP"
         }
 
         val toggleLabel = if (settings.masterEnabled) "Bypass" else "Enable"

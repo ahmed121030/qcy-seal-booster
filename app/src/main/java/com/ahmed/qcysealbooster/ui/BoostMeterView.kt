@@ -30,8 +30,8 @@ class BoostMeterView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
-    private var targetBoostPercent: Int = 215
-    private var animatedBoost: Float = 215f
+    private var targetBoostPercent: Int = 240
+    private var animatedBoost: Float = 240f
     private var bassPercent: Int = 65
     private var oceanDepthPercent: Int = 75
     private var immersionPercent: Int = 65
@@ -110,7 +110,7 @@ class BoostMeterView @JvmOverloads constructor(
         immersionPercent: Int,
         active: Boolean
     ) {
-        this.targetBoostPercent = boostPercent.coerceIn(100, 500)
+        this.targetBoostPercent = boostPercent.coerceIn(100, 1000)
         this.bassPercent = bassPercent.coerceIn(0, 100)
         this.oceanDepthPercent = oceanDepthPercent.coerceIn(0, 100)
         this.immersionPercent = immersionPercent.coerceIn(0, 100)
@@ -177,9 +177,9 @@ class BoostMeterView @JvmOverloads constructor(
             )
         }
 
-        // Orbiting liquid spectrum ticks around the outer dial ring.
+        // Orbiting liquid spectrum ticks around the outer dial ring (100%..1000%).
         val tickCount = 28
-        val boostFactor = ((animatedBoost - 100f) / 400f).coerceIn(0f, 1f)
+        val boostFactor = ((animatedBoost - 100f) / 900f).coerceIn(0f, 1f)
         for (i in 0 until tickCount) {
             val angleDeg = -225f + (i.toFloat() / (tickCount - 1)) * 270f
             val rad = Math.toRadians(angleDeg.toDouble())
@@ -199,8 +199,8 @@ class BoostMeterView @JvmOverloads constructor(
             val lit = (i.toFloat() / (tickCount - 1)) <= boostFactor
             spectrumPaint.color = when {
                 !active -> Color.argb(40, 180, 210, 240)
-                lit && animatedBoost > 340f -> Color.argb(185, 255, 110, 165)
-                lit -> Color.argb(185, 0, 229, 255)
+                lit && animatedBoost > 600f -> Color.argb(200, 255, 110, 165)
+                lit -> Color.argb(190, 0, 229, 255)
                 else -> Color.argb(48, 255, 255, 255)
             }
             canvas.drawLine(x1, y1, x2, y2, spectrumPaint)
@@ -211,7 +211,7 @@ class BoostMeterView @JvmOverloads constructor(
             val pulse = 0.5f + 0.5f * sin(timeSec * 3.2f)
             val extra = dp(4f) + pulse * dp(4.5f) * (0.4f + 0.6f * (bassPercent / 100f))
             pulseRingPaint.alpha = (45 + (pulse * 110)).toInt().coerceIn(0, 255)
-            pulseRingPaint.color = if (animatedBoost >= 350f) {
+            pulseRingPaint.color = if (animatedBoost >= 600f) {
                 Color.parseColor("#FF5C8D")
             } else {
                 Color.parseColor("#00E5FF")

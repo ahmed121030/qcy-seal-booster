@@ -5,10 +5,13 @@ package com.ahmed.qcysealbooster.model
  */
 data class BoostSettings(
     val masterEnabled: Boolean = false,
-    val boostPercent: Int = 215,          // 100..500
+    val boostPercent: Int = 240,          // 100..1000
     val bassSlamPercent: Int = 65,        // 0..100 (felt sub-weight)
     val oceanDepthPercent: Int = 75,      // 0..100 (underwater silk absorption + liquid body)
     val immersionPercent: Int = 65,       // 0..100 (binaural wrap-around stage)
+    val playbackSpeed: Float = 1.0f,      // 0.25..5.0 (in-app player & audio test)
+    val reverbPercent: Int = 0,           // 0..100 (in-app EnvironmentalReverb send)
+    val linkSlowedPitch: Boolean = true,  // shifts pitch naturally with speed for Slowed + Reverb
     val amoledMode: Boolean = true,       // Pure #000000 OLED background + smoked sapphire glass
     val preset: BoostPreset = BoostPreset.OCEAN_IMMERSION,
     val limiterEnabled: Boolean = true,
@@ -87,5 +90,7 @@ data class BoostRuntimeStatus(
     val mediaVolumePercent: Int = 0,
     val sessions: List<ActiveSessionStatus> = emptyList(),
     val testAudioPlaying: Boolean = false,
-    val testAudioSourceLabel: String = "Built-in Deep Ocean Groove"
+    val testAudioSourceLabel: String = "Built-in Deep Ocean Groove",
+    val activeSpeedLabel: String = "1.00x",
+    val reverbStatusLabel: String = "Ready"
 )

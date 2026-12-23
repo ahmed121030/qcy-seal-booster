@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -12,11 +13,11 @@ import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -29,23 +30,18 @@ import com.ahmed.qcysealbooster.databinding.ActivityMainBinding
 import com.ahmed.qcysealbooster.model.BoostPreset
 import com.ahmed.qcysealbooster.model.BoostRuntimeStatus
 import com.ahmed.qcysealbooster.model.BoostSettings
-import com.ahmed.qcysealbooster.ui.LiquidGlassCardView
 import com.ahmed.qcysealbooster.ui.LiquidPillSlider
 import com.ahmed.qcysealbooster.ui.SliderEffectStyle
+import com.example.liquidglass.LiquidGlassView
+import com.example.liquidglass.ScrollEdgeBlurView
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private lateinit var glassCards: List<LiquidGlassCardView>
+    private lateinit var glassPanels: List<LiquidGlassView>
     private var isProgrammaticUiUpdate = false
-
-    private val backdropTickListener = {
-        if (::glassCards.isInitialized) {
-            glassCards.forEach { it.invalidate() }
-        }
-    }
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -74,7 +70,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         applyEdgeToEdgePadding()
-        setupLiquidGlassCards()
+        setupLiquidGlassSystem()
         animateEntranceCards()
         configureSliders()
 
@@ -85,6 +81,13 @@ class MainActivity : AppCompatActivity() {
         observeState()
 
         BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_START_OR_SYNC)
+        handleIncomingAudioIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingAudioIntent(intent)
     }
 
     override fun onResume() {
@@ -92,15 +95,24 @@ class MainActivity : AppCompatActivity() {
         BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_REFRESH_STATUS)
     }
 
-    override fun onDestroy() {
-        binding.liquidBackdrop.removeTickListener(backdropTickListener)
-        super.onDestroy()
+    private fun handleIncomingAudioIntent(intent: Intent?) {
+        if (intent == null) return
+        val uri: Uri? = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            else -> null
+        }
+        if (uri != null) {
+            val name = resolveDisplayName(uri) ?: "Opened Song"
+            BoostForegroundService.playCustomTrack(this, uri, name)
+            Toast.makeText(this, "Loaded into Slowed+Reverb: $name", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun applyEdgeToEdgePadding() {
         val basePadH = (16f * resources.displayMetrics.density).roundToInt()
-        val basePadTop = (14f * resources.displayMetrics.density).roundToInt()
-        val basePadBottom = (28f * resources.displayMetrics.density).roundToInt()
+        val basePadTop = (16f * resources.displayMetrics.density).roundToInt()
+        val basePadBottom = (36f * resources.displayMetrics.density).roundToInt()
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.contentContainer) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -114,58 +126,72 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupLiquidGlassCards() {
-        glassCards = listOf(
+    private fun setupLiquidGlassSystem() {
+        glassPanels = listOf(
             binding.cardHeader,
             binding.cardHero,
+            binding.cardSlowedReverb,
             binding.cardPresets,
             binding.cardEq,
-            binding.cardTester,
             binding.cardEngine
         )
-        glassCards.forEach { it.bindBackdrop(binding.liquidBackdrop) }
-        binding.liquidBackdrop.addTickListener(backdropTickListener)
-        binding.scrollRoot.setOnScrollChangeListener { _, _, _, _, _ ->
-            glassCards.forEach { it.invalidate() }
+        val buttons = listOf(
+            binding.btnHandPressMax,
+            binding.btnPanicKill,
+            binding.btnPlayTest,
+            binding.btnPickTrack,
+            binding.btnResetSpeed,
+            binding.btnBluetoothSettings,
+            binding.btnDevOptions,
+            binding.btnSoundSettings
+        )
+        glassPanels.forEach { panel ->
+            panel.backdropSource = binding.liquidBackdrop
+            panel.enableDynamicBackground = true
+            panel.enablePressEffect = false
         }
+        buttons.forEach { btn ->
+            btn.backdropSource = binding.liquidBackdrop
+            btn.enableDynamicBackground = true
+            btn.enablePressEffect = true
+            btn.pressScale = 1.05f
+        }
+        binding.chipGroupPresets.backdropSource = binding.liquidBackdrop
+        binding.chipGroupPresets.enableDynamicBackground = true
+
+        binding.scrollEdgeTop.edge = ScrollEdgeBlurView.Edge.TOP
+        binding.scrollEdgeTop.maxBlurRadius = 42f
+        binding.scrollEdgeTop.bindScrollView(binding.scrollRoot)
+
+        binding.scrollEdgeBottom.edge = ScrollEdgeBlurView.Edge.BOTTOM
+        binding.scrollEdgeBottom.maxBlurRadius = 42f
+        binding.scrollEdgeBottom.bindScrollView(binding.scrollRoot)
     }
 
     private fun animateEntranceCards() {
         val offsetPx = 28f * resources.displayMetrics.density
-        glassCards.forEachIndexed { index, card ->
+        glassPanels.forEachIndexed { index, card ->
             card.alpha = 0f
             card.translationY = offsetPx
             card.animate()
                 .alpha(1f)
                 .translationY(0f)
                 .setStartDelay(index * 55L)
-                .setDuration(480L)
+                .setDuration(460L)
                 .setInterpolator(DecelerateInterpolator(2.0f))
                 .start()
         }
     }
 
-    private fun springTap(view: View) {
-        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        view.animate().cancel()
-        view.scaleX = 0.94f
-        view.scaleY = 0.94f
-        view.animate()
-            .scaleX(1f)
-            .scaleY(1f)
-            .setDuration(260L)
-            .setInterpolator(OvershootInterpolator(2.2f))
-            .start()
-    }
-
     private fun configureSliders() {
         binding.sliderBoost.configure(
             from = 100f,
-            to = 500f,
-            step = 1f,
-            initial = 215f,
+            to = 1000f,
+            step = 5f,
+            initial = 240f,
             label = "Loudness Boost",
             suffix = "%",
+            decimals = 0,
             startColor = Color.parseColor("#00D8FF"),
             endColor = Color.parseColor("#6D4AFF"),
             style = SliderEffectStyle.SOUND_BOOST
@@ -177,6 +203,7 @@ class MainActivity : AppCompatActivity() {
             initial = 75f,
             label = "عمق البحر (Ocean Depth)",
             suffix = "%",
+            decimals = 0,
             startColor = Color.parseColor("#00B8D4"),
             endColor = Color.parseColor("#2979FF"),
             style = SliderEffectStyle.OCEAN_WAVES
@@ -188,6 +215,7 @@ class MainActivity : AppCompatActivity() {
             initial = 65f,
             label = "بيز خفي عميق (Felt Sub)",
             suffix = "%",
+            decimals = 0,
             startColor = Color.parseColor("#7C4DFF"),
             endColor = Color.parseColor("#FF4D8D"),
             style = SliderEffectStyle.BASS_PULSE
@@ -199,38 +227,63 @@ class MainActivity : AppCompatActivity() {
             initial = 65f,
             label = "جوا الأغنية (Binaural 3D)",
             suffix = "%",
+            decimals = 0,
             startColor = Color.parseColor("#5C6BFF"),
             endColor = Color.parseColor("#00E5FF"),
             style = SliderEffectStyle.SPATIAL_ORBIT
         )
+        binding.sliderSpeed.configure(
+            from = 0.25f,
+            to = 5.00f,
+            step = 0.05f,
+            initial = 1.00f,
+            label = "السرعة (Slowed / Fast)",
+            suffix = "x",
+            decimals = 2,
+            startColor = Color.parseColor("#1CE89E"),
+            endColor = Color.parseColor("#00C4FF"),
+            style = SliderEffectStyle.SPEED_TIME
+        )
+        binding.sliderReverb.configure(
+            from = 0f,
+            to = 100f,
+            step = 1f,
+            initial = 0f,
+            label = "Ocean Hall Reverb (صدى)",
+            suffix = "%",
+            decimals = 0,
+            startColor = Color.parseColor("#6D4AFF"),
+            endColor = Color.parseColor("#00E5FF"),
+            style = SliderEffectStyle.REVERB_ECHO
+        )
 
         binding.sliderEqSub.configure(
             from = -4f, to = 9f, step = 0.5f, initial = 6.0f,
-            label = "Sub Weight (45 Hz)", suffix = " dB", plusSign = true,
+            label = "Sub Weight (45 Hz)", suffix = " dB", plusSign = true, decimals = 1,
             startColor = Color.parseColor("#6D4AFF"), endColor = Color.parseColor("#FF4D8D"),
             style = SliderEffectStyle.EQ_SHIMMER
         )
         binding.sliderEqPunch.configure(
             from = -4f, to = 8f, step = 0.5f, initial = 4.2f,
-            label = "Kick Softness (80 Hz)", suffix = " dB", plusSign = true,
+            label = "Kick Softness (80 Hz)", suffix = " dB", plusSign = true, decimals = 1,
             startColor = Color.parseColor("#FF5C8D"), endColor = Color.parseColor("#9C4DFF"),
             style = SliderEffectStyle.EQ_SHIMMER
         )
         binding.sliderEqWarmth.configure(
             from = -4f, to = 7f, step = 0.5f, initial = 3.5f,
-            label = "Liquid Body (140 Hz)", suffix = " dB", plusSign = true,
+            label = "Liquid Body (140 Hz)", suffix = " dB", plusSign = true, decimals = 1,
             startColor = Color.parseColor("#7C4DFF"), endColor = Color.parseColor("#4DA6FF"),
             style = SliderEffectStyle.EQ_SHIMMER
         )
         binding.sliderEqVocals.configure(
             from = -6f, to = 6f, step = 0.5f, initial = 0.5f,
-            label = "Vocal Core (1 kHz)", suffix = " dB", plusSign = true,
+            label = "Vocal Core (1 kHz)", suffix = " dB", plusSign = true, decimals = 1,
             startColor = Color.parseColor("#00C4FF"), endColor = Color.parseColor("#49F2B8"),
             style = SliderEffectStyle.EQ_SHIMMER
         )
         binding.sliderEqAir.configure(
             from = -8f, to = 4f, step = 0.5f, initial = -5.2f,
-            label = "Ocean Silk (Highs)", suffix = " dB", plusSign = true,
+            label = "Ocean Silk (Highs)", suffix = " dB", plusSign = true, decimals = 1,
             startColor = Color.parseColor("#00B8D4"), endColor = Color.parseColor("#00E5FF"),
             style = SliderEffectStyle.EQ_SHIMMER
         )
@@ -255,8 +308,8 @@ class MainActivity : AppCompatActivity() {
             BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_START_OR_SYNC)
         }
 
-        binding.btnHandPressMax.setOnClickListener {
-            springTap(it)
+        binding.btnHandPressMax.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             val p = BoostPreset.OCEAN_IMMERSION
             BoostRepository.updateSettings(this) {
                 it.copy(
@@ -266,6 +319,8 @@ class MainActivity : AppCompatActivity() {
                     bassSlamPercent = p.defaultBassPercent,
                     oceanDepthPercent = p.defaultOceanDepthPercent,
                     immersionPercent = p.defaultImmersionPercent,
+                    playbackSpeed = p.defaultSpeed,
+                    reverbPercent = p.defaultReverbPercent,
                     limiterEnabled = true,
                     rawOverdriveEnabled = false
                 )
@@ -273,15 +328,15 @@ class MainActivity : AppCompatActivity() {
             BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_START_OR_SYNC)
         }
 
-        binding.btnPanicKill.setOnClickListener {
-            springTap(it)
+        binding.btnPanicKill.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_PANIC_STOP)
             Toast.makeText(this, "Boost killed & bypassed", Toast.LENGTH_SHORT).show()
         }
 
         binding.sliderBoost.onValueChangedListener = { value, fromUser ->
             if (fromUser && !isProgrammaticUiUpdate) {
-                val pct = value.roundToInt().coerceIn(100, 500)
+                val pct = value.roundToInt().coerceIn(100, 1000)
                 BoostRepository.updateSettings(this) { it.copy(boostPercent = pct) }
             }
         }
@@ -307,10 +362,37 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        binding.sliderSpeed.onValueChangedListener = { value, fromUser ->
+            if (fromUser && !isProgrammaticUiUpdate) {
+                val snapped = ((value * 20f).roundToInt() / 20f).coerceIn(0.25f, 5.0f)
+                BoostRepository.updateSettings(this) { it.copy(playbackSpeed = snapped) }
+            }
+        }
+
+        binding.sliderReverb.onValueChangedListener = { value, fromUser ->
+            if (fromUser && !isProgrammaticUiUpdate) {
+                val pct = value.roundToInt().coerceIn(0, 100)
+                BoostRepository.updateSettings(this) { it.copy(reverbPercent = pct) }
+            }
+        }
+
+        binding.switchSlowedPitch.setOnCheckedChangeListener { _, checked ->
+            if (isProgrammaticUiUpdate) return@setOnCheckedChangeListener
+            BoostRepository.updateSettings(this) { it.copy(linkSlowedPitch = checked) }
+        }
+
+        binding.btnResetSpeed.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            BoostRepository.updateSettings(this) {
+                it.copy(playbackSpeed = 1.0f, reverbPercent = 0)
+            }
+        }
+
         binding.chipGroupPresets.setOnCheckedStateChangeListener { _, checkedIds ->
             if (isProgrammaticUiUpdate || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
             val preset = when (checkedIds.first()) {
                 R.id.chipOceanDepth -> BoostPreset.OCEAN_IMMERSION
+                R.id.chipSlowedReverb -> BoostPreset.SLOWED_REVERB
                 R.id.chipHandPress -> BoostPreset.HAND_PRESS_SEAL
                 R.id.chipSubtleWeight -> BoostPreset.SUBTLE_WEIGHT
                 R.id.chipCleanLoud -> BoostPreset.CLEAN_LOUDNESS
@@ -326,7 +408,9 @@ class MainActivity : AppCompatActivity() {
                         boostPercent = preset.defaultBoostPercent,
                         bassSlamPercent = preset.defaultBassPercent,
                         oceanDepthPercent = preset.defaultOceanDepthPercent,
-                        immersionPercent = preset.defaultImmersionPercent
+                        immersionPercent = preset.defaultImmersionPercent,
+                        playbackSpeed = preset.defaultSpeed,
+                        reverbPercent = preset.defaultReverbPercent
                     )
                 }
             }
@@ -360,13 +444,13 @@ class MainActivity : AppCompatActivity() {
             BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_START_OR_SYNC)
         }
 
-        binding.btnPlayTest.setOnClickListener {
-            springTap(it)
+        binding.btnPlayTest.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_TOGGLE_TEST_AUDIO)
         }
 
-        binding.btnPickTrack.setOnClickListener {
-            springTap(it)
+        binding.btnPickTrack.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             pickAudioLauncher.launch(arrayOf("audio/*"))
         }
 
@@ -431,10 +515,14 @@ class MainActivity : AppCompatActivity() {
             binding.sliderOceanDepth.value = s.oceanDepthPercent.toFloat()
             binding.sliderBass.value = s.bassSlamPercent.toFloat()
             binding.sliderImmersion.value = s.immersionPercent.toFloat()
+            binding.sliderSpeed.value = s.playbackSpeed
+            binding.sliderReverb.value = s.reverbPercent.toFloat()
+            binding.switchSlowedPitch.isChecked = s.linkSlowedPitch
 
             binding.tvPresetSubtitle.text = s.preset.subtitle
             val chipId = when (s.preset) {
                 BoostPreset.OCEAN_IMMERSION -> R.id.chipOceanDepth
+                BoostPreset.SLOWED_REVERB -> R.id.chipSlowedReverb
                 BoostPreset.HAND_PRESS_SEAL -> R.id.chipHandPress
                 BoostPreset.SUBTLE_WEIGHT -> R.id.chipSubtleWeight
                 BoostPreset.CLEAN_LOUDNESS -> R.id.chipCleanLoud
@@ -468,13 +556,14 @@ class MainActivity : AppCompatActivity() {
         val btTag = if (r.isBluetoothHeadset) "🎧 " else "🔊 "
         binding.tvOutputDevice.text = "$btTag${r.connectedOutputName} • Vol ${r.mediaVolumePercent}%"
 
-        binding.tvTestTrackName.text = "Source: ${r.testAudioSourceLabel}"
-        binding.btnPlayTest.text = if (r.testAudioPlaying) "Stop Test" else "Play Bass Test"
+        binding.tvTestTrackName.text =
+            "Source: ${r.testAudioSourceLabel} • ${r.activeSpeedLabel} | ${r.reverbStatusLabel}"
+        binding.btnPlayTest.text = if (r.testAudioPlaying) "Stop" else "Play Track"
 
         val diagText = buildString {
             appendLine("Service: ${if (r.serviceRunning) "Running" else "Standby"} | Media Vol: ${r.mediaVolumePercent}%")
             if (r.sessions.isEmpty()) {
-                append("Play Spotify/YouTube Music or tap 'Play Bass Test'.")
+                append("Play Spotify/YouTube Music or tap 'Play Track'.")
             } else {
                 r.sessions.forEach { sess ->
                     val state = if (sess.active) "ACTIVE" else "STANDBY"
@@ -488,7 +577,7 @@ class MainActivity : AppCompatActivity() {
         binding.tvDiagnostics.text = diagText
     }
 
-    private fun resolveDisplayName(uri: android.net.Uri): String? {
+    private fun resolveDisplayName(uri: Uri): String? {
         var cursor: Cursor? = null
         return try {
             cursor = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)

@@ -6,8 +6,12 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaPlayer
+import android.media.PlaybackParams
+import android.media.audiofx.EnvironmentalReverb
+import android.media.audiofx.PresetReverb
 import android.net.Uri
 import android.util.Log
+import com.ahmed.qcysealbooster.model.BoostSettings
 import kotlin.concurrent.thread
 import kotlin.math.PI
 import kotlin.math.exp
@@ -15,15 +19,19 @@ import kotlin.math.sin
 import kotlin.math.tanh
 
 /**
- * Provides an instant in-app bass test source (either a synthesized 808 sub-bass + kick loop
- * or a user-chosen local audio file) with a guaranteed, trackable AudioSessionId so the user
- * can A/B test the DSP boost and "Hand-Press Seal" feel immediately on QCY H3 Lite.
+ * In-app audio & test groove player with real-time Slowed + Reverb (0.25x - 5.0x speed,
+ * optional pitch-linked slowed feel, and EnvironmentalReverb / PresetReverb auxiliary send).
  */
 class BassTestAudioPlayer(
     private val context: Context,
     private val onSessionReady: (sessionId: Int, label: String) -> Unit,
     private val onSessionClosed: (sessionId: Int) -> Unit,
-    private val onPlaybackChanged: (playing: Boolean, label: String) -> Unit
+    private val onPlaybackChanged: (
+        playing: Boolean,
+        label: String,
+        speedLabel: String,
+        reverbLabel: String
+    ) -> Unit
 ) {
     @Volatile
     private var isPlayingSynth = false
@@ -34,19 +42,20 @@ class BassTestAudioPlayer(
     private var mediaPlayer: MediaPlayer? = null
     private var activeMediaSessionId: Int = AudioManager.ERROR
 
+    private var envReverb: EnvironmentalReverb? = null
+    private var presetReverb: PresetReverb? = null
+
     private var customTrackUri: Uri? = null
     private var customTrackLabel: String? = null
+    private var lastSettings: BoostSettings = BoostSettings()
+    private var lastActiveSpeedLabel: String = "1.00x"
+    private var lastReverbLabel: String = "Ready"
 
     fun setCustomTrack(uri: Uri, label: String) {
-        val wasPlaying = isPlaying()
         stop()
         customTrackUri = uri
         customTrackLabel = label
-        if (wasPlaying) {
-            start()
-        } else {
-            onPlaybackChanged(false, label)
-        }
+        emitPlaybackChanged(false)
     }
 
     fun clearCustomTrack() {
@@ -55,9 +64,9 @@ class BassTestAudioPlayer(
         customTrackUri = null
         customTrackLabel = null
         if (wasPlaying) {
-            start()
+            start(lastSettings)
         } else {
-            onPlaybackChanged(false, DEFAULT_SYNTH_LABEL)
+            emitPlaybackChanged(false)
         }
     }
 
@@ -65,11 +74,19 @@ class BassTestAudioPlayer(
 
     fun currentLabel(): String = customTrackLabel ?: DEFAULT_SYNTH_LABEL
 
-    fun toggle() {
-        if (isPlaying()) stop() else start()
+    fun toggle(settings: BoostSettings) {
+        lastSettings = settings
+        if (isPlaying()) stop() else start(settings)
     }
 
-    fun start() {
+    fun updateLiveSettings(settings: BoostSettings) {
+        lastSettings = settings
+        applyReverbAndSpeed(settings)
+        emitPlaybackChanged(isPlaying())
+    }
+
+    fun start(settings: BoostSettings = lastSettings) {
+        lastSettings = settings
         stop()
         val uri = customTrackUri
         if (uri != null) {
@@ -105,7 +122,8 @@ class BassTestAudioPlayer(
             activeMediaSessionId = AudioManager.ERROR
         }
 
-        onPlaybackChanged(false, currentLabel())
+        releaseReverbs()
+        emitPlaybackChanged(false)
     }
 
     private fun startMediaPlayer(uri: Uri, label: String) {
@@ -123,9 +141,11 @@ class BassTestAudioPlayer(
             }
             activeMediaSessionId = mp.audioSessionId
             mediaPlayer = mp
-            onSessionReady(activeMediaSessionId, "Test Player ($label)")
+            attachReverbToSession(mp, null)
+            onSessionReady(activeMediaSessionId, "Slowed Player ($label)")
             mp.start()
-            onPlaybackChanged(true, label)
+            applyReverbAndSpeed(lastSettings)
+            emitPlaybackChanged(true)
         } catch (t: Throwable) {
             Log.w(TAG, "Failed playing local track, falling back to synth groove", t)
             customTrackUri = null
@@ -163,12 +183,14 @@ class BassTestAudioPlayer(
 
         synthTrack = track
         activeSynthSessionId = track.audioSessionId
-        onSessionReady(activeSynthSessionId, "In-App Bass Test")
+        attachReverbToSession(null, track)
+        onSessionReady(activeSynthSessionId, "In-App Ocean Groove")
 
         val groovePcm = generateBassGrooveLoop(sampleRate)
         isPlayingSynth = true
         track.play()
-        onPlaybackChanged(true, DEFAULT_SYNTH_LABEL)
+        applyReverbAndSpeed(lastSettings)
+        emitPlaybackChanged(true)
 
         synthThread = thread(name = "BassTestSynth") {
             var offset = 0
@@ -182,15 +204,188 @@ class BassTestAudioPlayer(
         }
     }
 
-    /**
-     * Generates a clean 2-second 120 BPM punchy kick + deep 808 sub-bass + crisp transient loop
-     * calibrated with headroom (~ -6 dBFS) so the booster can demonstrate massive clean lift.
-     */
+    private fun attachReverbToSession(mp: MediaPlayer?, track: AudioTrack?) {
+        val reverbId = ensureReverbEffect()
+        if (reverbId != null) {
+            try {
+                mp?.attachAuxEffect(reverbId)
+                track?.attachAuxEffect(reverbId)
+            } catch (t: Throwable) {
+                Log.w(TAG, "attachAuxEffect failed", t)
+            }
+        }
+    }
+
+    private fun ensureReverbEffect(): Int? {
+        envReverb?.let { return it.id }
+        presetReverb?.let { return it.id }
+
+        envReverb = try {
+            EnvironmentalReverb(0, 0).apply {
+                roomLevel = (-250).toShort()
+                roomHFLevel = (-650).toShort()
+                decayTime = 3400
+                decayHFRatio = 420.toShort()
+                reverbLevel = 0.toShort()
+                diffusion = 1000.toShort()
+                density = 1000.toShort()
+                enabled = true
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "EnvironmentalReverb init failed, trying PresetReverb", t)
+            null
+        }
+        envReverb?.let {
+            lastReverbLabel = "Ocean Hall Reverb"
+            return it.id
+        }
+
+        presetReverb = try {
+            PresetReverb(0, 0).apply {
+                preset = PresetReverb.PRESET_LARGEHALL
+                enabled = true
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "PresetReverb init failed", t)
+            null
+        }
+        presetReverb?.let {
+            lastReverbLabel = "Hall Preset Reverb"
+            return it.id
+        }
+
+        lastReverbLabel = "Reverb Unavailable"
+        return null
+    }
+
+    private fun applyReverbAndSpeed(settings: BoostSettings) {
+        val reverbSend = if (settings.masterEnabled || isPlaying()) {
+            (settings.reverbPercent.coerceIn(0, 100) / 100f)
+        } else {
+            0f
+        }
+        try {
+            envReverb?.apply {
+                enabled = settings.reverbPercent > 0
+                decayTime = (1400 + settings.reverbPercent * 26).coerceIn(1200, 4200)
+            }
+            presetReverb?.enabled = settings.reverbPercent > 0
+            mediaPlayer?.setAuxEffectSendLevel(reverbSend)
+            synthTrack?.setAuxEffectSendLevel(reverbSend)
+            if (envReverb != null) {
+                lastReverbLabel = if (settings.reverbPercent > 0) {
+                    "Ocean Reverb ${settings.reverbPercent}%"
+                } else {
+                    "Reverb Off"
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed updating reverb send", t)
+        }
+
+        val targetSpeed = settings.playbackSpeed.coerceIn(0.25f, 5.0f)
+        val targetPitch = if (settings.linkSlowedPitch) {
+            (1f + (targetSpeed - 1f) * 0.55f).coerceIn(0.38f, 2.2f)
+        } else {
+            1.0f
+        }
+
+        mediaPlayer?.let { mp ->
+            if (mp.isPlaying) {
+                val applied = applyPlaybackParamsSafe(
+                    desiredSpeed = targetSpeed,
+                    desiredPitch = targetPitch,
+                    setter = { sp, pt ->
+                        val params = try {
+                            mp.playbackParams
+                        } catch (_: Throwable) {
+                            PlaybackParams().allowDefaults()
+                        }
+                        params.speed = sp
+                        params.pitch = pt
+                        params.audioFallbackMode = PlaybackParams.AUDIO_FALLBACK_MODE_DEFAULT
+                        mp.playbackParams = params
+                    }
+                )
+                lastActiveSpeedLabel = "${"%.2f".format(applied)}x"
+                return
+            }
+        }
+
+        synthTrack?.let { track ->
+            if (isPlayingSynth) {
+                val applied = applyPlaybackParamsSafe(
+                    desiredSpeed = targetSpeed,
+                    desiredPitch = targetPitch,
+                    setter = { sp, pt ->
+                        val params = try {
+                            track.playbackParams
+                        } catch (_: Throwable) {
+                            PlaybackParams().allowDefaults()
+                        }
+                        params.speed = sp
+                        params.pitch = pt
+                        params.audioFallbackMode = PlaybackParams.AUDIO_FALLBACK_MODE_DEFAULT
+                        track.playbackParams = params
+                    }
+                )
+                lastActiveSpeedLabel = "${"%.2f".format(applied)}x"
+                return
+            }
+        }
+
+        lastActiveSpeedLabel = "${"%.2f".format(targetSpeed)}x"
+    }
+
+    private fun applyPlaybackParamsSafe(
+        desiredSpeed: Float,
+        desiredPitch: Float,
+        setter: (speed: Float, pitch: Float) -> Unit
+    ): Float {
+        val candidates = listOf(
+            desiredSpeed,
+            desiredSpeed.coerceAtMost(4.0f),
+            desiredSpeed.coerceAtMost(3.0f),
+            desiredSpeed.coerceIn(0.5f, 2.0f),
+            1.0f
+        ).distinct()
+        for (candidate in candidates) {
+            try {
+                val pitch = if (candidate == 1.0f) 1.0f else desiredPitch
+                setter(candidate, pitch)
+                return candidate
+            } catch (_: Throwable) {
+            }
+        }
+        return 1.0f
+    }
+
+    private fun releaseReverbs() {
+        try {
+            envReverb?.enabled = false
+            envReverb?.release()
+        } catch (_: Throwable) {
+        } finally {
+            envReverb = null
+        }
+        try {
+            presetReverb?.enabled = false
+            presetReverb?.release()
+        } catch (_: Throwable) {
+        } finally {
+            presetReverb = null
+        }
+    }
+
+    private fun emitPlaybackChanged(playing: Boolean) {
+        onPlaybackChanged(playing, currentLabel(), lastActiveSpeedLabel, lastReverbLabel)
+    }
+
     private fun generateBassGrooveLoop(sampleRate: Int): ShortArray {
         val durationSec = 2.0
         val totalFrames = (sampleRate * durationSec).toInt()
         val pcm = ShortArray(totalFrames * 2)
-        val beatFrames = sampleRate / 2 // 120 BPM = 0.5s per beat
+        val beatFrames = sampleRate / 2
 
         var subPhase = 0.0
         var kickPhase = 0.0
@@ -199,13 +394,11 @@ class BassTestAudioPlayer(
             val beatIndex = frame / beatFrames
             val beatLocalSec = (frame % beatFrames) / sampleRate.toDouble()
 
-            // Punchy kick sweep from 135 Hz down to 44 Hz on every beat.
             val kickFreq = 44.0 + 91.0 * exp(-beatLocalSec * 36.0)
             kickPhase += 2.0 * PI * kickFreq / sampleRate
             val kickEnv = exp(-beatLocalSec * 12.0)
             val kick = sin(kickPhase) * kickEnv * 0.55
 
-            // Deep 808 sub-bass notes (41 Hz -> 49 Hz -> 36.7 Hz -> 44 Hz).
             val subFreq = when (beatIndex) {
                 0 -> 41.2
                 1 -> 49.0
@@ -216,14 +409,12 @@ class BassTestAudioPlayer(
             val subEnv = (1.0 - exp(-beatLocalSec * 40.0)) * exp(-beatLocalSec * 2.2)
             val sub = sin(subPhase) * subEnv * 0.45
 
-            // Gentle crisp hi-hat offbeat pulse for midrange/air A/B clarity.
             val halfBeatSec = ((frame + beatFrames / 2) % beatFrames) / sampleRate.toDouble()
             val hatEnv = exp(-halfBeatSec * 90.0)
             val hatWave = sin(2.0 * PI * 6800.0 * (frame / sampleRate.toDouble())) +
                 0.5 * sin(2.0 * PI * 9400.0 * (frame / sampleRate.toDouble()))
             val hat = hatWave * hatEnv * 0.10
 
-            // Warm saturation while keeping generous headroom for booster comparison.
             val mixed = tanh((kick + sub + hat) * 0.85) * 0.62
             val sample = (mixed * Short.MAX_VALUE).toInt().coerceIn(
                 Short.MIN_VALUE.toInt(),
@@ -239,6 +430,6 @@ class BassTestAudioPlayer(
 
     private companion object {
         const val TAG = "BassTestAudioPlayer"
-        const val DEFAULT_SYNTH_LABEL = "Built-in 808 Bass Groove"
+        const val DEFAULT_SYNTH_LABEL = "Built-in Deep Ocean Groove"
     }
 }

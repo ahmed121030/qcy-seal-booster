@@ -30,6 +30,8 @@ enum class SliderEffectStyle {
     OCEAN_WAVES,  // Layered sloshing underwater waves + rising bubbles
     BASS_PULSE,   // Seismic concentric sub-bass ripples & heartbeat throb
     SPATIAL_ORBIT,// Binaural 3D orbiting phase arcs
+    SPEED_TIME,   // Slowed/fast chronos warp ticks & flowing ribbon
+    REVERB_ECHO,  // Expanding hall/ocean echo rings
     EQ_SHIMMER    // Clean glass liquid sheen
 }
 
@@ -46,6 +48,7 @@ class LiquidPillSlider @JvmOverloads constructor(
     var valueFrom: Float = 0f
     var valueTo: Float = 100f
     var stepSize: Float = 1f
+    var decimalPlaces: Int = 0
     var labelText: String = ""
     var valueSuffix: String = "%"
     var showPlusSign: Boolean = false
@@ -98,17 +101,17 @@ class LiquidPillSlider @JvmOverloads constructor(
 
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
-        textSize = 12.8f * resources.displayMetrics.density
+        textSize = 12.6f * resources.displayMetrics.density
         isFakeBoldText = true
-        setShadowLayer(5f, 0f, 1.5f, Color.argb(150, 0, 0, 0))
+        setShadowLayer(5f, 0f, 1.5f, Color.argb(165, 0, 0, 0))
     }
 
     private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textAlign = Paint.Align.RIGHT
-        textSize = 13.5f * resources.displayMetrics.density
+        textSize = 13.4f * resources.displayMetrics.density
         isFakeBoldText = true
-        setShadowLayer(5f, 0f, 1.5f, Color.argb(150, 0, 0, 0))
+        setShadowLayer(5f, 0f, 1.5f, Color.argb(165, 0, 0, 0))
     }
 
     private val ticker = ValueAnimator.ofFloat(0f, 1000f).apply {
@@ -117,7 +120,6 @@ class LiquidPillSlider @JvmOverloads constructor(
         interpolator = LinearInterpolator()
         addUpdateListener {
             animTime = it.currentPlayTime / 1000f
-            // Smooth spring follow & agitation decay at display refresh rate.
             visualValue += (value - visualValue) * 0.28f
             val targetEnergy = if (isDragging) 1f else 0f
             dragEnergy += (targetEnergy - dragEnergy) * 0.18f
@@ -134,6 +136,7 @@ class LiquidPillSlider @JvmOverloads constructor(
         label: String,
         suffix: String,
         plusSign: Boolean = false,
+        decimals: Int = if (step < 1f) 1 else 0,
         startColor: Int = accentStartColor,
         endColor: Int = accentEndColor,
         style: SliderEffectStyle = SliderEffectStyle.EQ_SHIMMER
@@ -141,6 +144,7 @@ class LiquidPillSlider @JvmOverloads constructor(
         valueFrom = from
         valueTo = to
         stepSize = step
+        decimalPlaces = decimals
         labelText = label
         valueSuffix = suffix
         showPlusSign = plusSign
@@ -199,7 +203,8 @@ class LiquidPillSlider @JvmOverloads constructor(
         val snapped = snapValue(raw)
         if (snapped != value) {
             value = snapped
-            val tickBucket = ((snapped - valueFrom) / maxOf(stepSize * 5f, 1f)).roundToInt()
+            val tickStep = maxOf((valueTo - valueFrom) / 20f, stepSize)
+            val tickBucket = ((snapped - valueFrom) / tickStep).roundToInt()
             if (tickBucket != lastHapticStep) {
                 lastHapticStep = tickBucket
                 performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -230,8 +235,7 @@ class LiquidPillSlider @JvmOverloads constructor(
         canvas.save()
         canvas.clipPath(clipPath)
 
-        // Deep frosted capsule track.
-        trackPaint.color = Color.argb((34 + (dragEnergy * 18)).toInt(), 255, 255, 255)
+        trackPaint.color = Color.argb((36 + (dragEnergy * 18)).toInt(), 255, 255, 255)
         canvas.drawRect(trackRect, trackPaint)
 
         val span = (valueTo - valueFrom).coerceAtLeast(0.001f)
@@ -249,7 +253,6 @@ class LiquidPillSlider @JvmOverloads constructor(
             fillPaint.alpha = (188 + (dragEnergy * 48)).toInt().coerceAtMost(245)
             canvas.drawRoundRect(fillRect, radius, radius, fillPaint)
 
-            // Draw the per-slider signature Liquid Glass animation clipped inside the fill bar.
             canvas.save()
             canvas.clipRect(0f, 0f, fillRight, h)
             when (effectStyle) {
@@ -257,20 +260,21 @@ class LiquidPillSlider @JvmOverloads constructor(
                 SliderEffectStyle.BASS_PULSE -> drawBassPulseEffect(canvas, fillRight, h, frac)
                 SliderEffectStyle.SOUND_BOOST -> drawSoundBoostEffect(canvas, fillRight, h, frac)
                 SliderEffectStyle.SPATIAL_ORBIT -> drawSpatialOrbitEffect(canvas, fillRight, h, frac)
+                SliderEffectStyle.SPEED_TIME -> drawSpeedTimeEffect(canvas, fillRight, h, frac)
+                SliderEffectStyle.REVERB_ECHO -> drawReverbEchoEffect(canvas, fillRight, h, frac)
                 SliderEffectStyle.EQ_SHIMMER -> drawEqShimmerEffect(canvas, fillRight, h)
             }
             canvas.restore()
         }
 
-        // Droplet lens refraction orb under finger tip when dragging.
         if (dragEnergy > 0.03f) {
             val tipX = fillRight.coerceIn(h * 0.5f, w - h * 0.4f)
             val lensRadius = h * (0.55f + 0.25f * dragEnergy)
             lensPaint.shader = RadialGradient(
                 tipX, h * 0.5f, lensRadius,
                 intArrayOf(
-                    Color.argb((115 * dragEnergy).toInt(), 255, 255, 255),
-                    Color.argb((35 * dragEnergy).toInt(), 180, 240, 255),
+                    Color.argb((120 * dragEnergy).toInt(), 255, 255, 255),
+                    Color.argb((40 * dragEnergy).toInt(), 180, 240, 255),
                     Color.TRANSPARENT
                 ),
                 floatArrayOf(0f, 0.45f, 1f),
@@ -279,7 +283,6 @@ class LiquidPillSlider @JvmOverloads constructor(
             canvas.drawCircle(tipX, h * 0.5f, lensRadius, lensPaint)
         }
 
-        // Top curved specular glass gloss across entire capsule.
         glossPaint.shader = LinearGradient(
             0f, 0f, 0f, h * 0.52f,
             Color.argb((74 + dragEnergy * 30).toInt(), 255, 255, 255),
@@ -290,23 +293,24 @@ class LiquidPillSlider @JvmOverloads constructor(
 
         canvas.restore()
 
-        // Specular capsule rim border (glows brighter while sliding).
-        rimPaint.color = Color.argb((90 + dragEnergy * 110).toInt(), 255, 255, 255)
+        rimPaint.color = Color.argb((95 + dragEnergy * 115).toInt(), 255, 255, 255)
         val inset = rimPaint.strokeWidth / 2f
         trackRect.inset(inset, inset)
         canvas.drawRoundRect(trackRect, radius - inset, radius - inset, rimPaint)
 
-        // Foreground label & crisp readout.
         val pad = h * 0.46f
         val textY = (h / 2f) - ((labelPaint.descent() + labelPaint.ascent()) / 2f)
         canvas.drawText(labelText, pad, textY, labelPaint)
 
-        val formatted = if (stepSize >= 1f) {
-            val iv = value.roundToInt()
-            if (showPlusSign && iv > 0) "+$iv$valueSuffix" else "$iv$valueSuffix"
-        } else {
-            val sign = if (showPlusSign && value > 0f) "+" else ""
-            "$sign${"%.1f".format(value)}$valueSuffix"
+        val formatted = when {
+            decimalPlaces <= 0 -> {
+                val iv = value.roundToInt()
+                if (showPlusSign && iv > 0) "+$iv$valueSuffix" else "$iv$valueSuffix"
+            }
+            else -> {
+                val sign = if (showPlusSign && value > 0f) "+" else ""
+                "$sign${"%.${decimalPlaces}f".format(value)}$valueSuffix"
+            }
         }
         canvas.drawText(formatted, w - pad, textY, valuePaint)
     }
@@ -315,26 +319,15 @@ class LiquidPillSlider @JvmOverloads constructor(
         val amp = dp(3.5f) + (waveAgitation * dp(3.5f)) + (dragEnergy * dp(2.0f))
         val speed = animTime * (2.6f + waveAgitation * 1.8f)
 
-        // Back translucent deep wave.
         drawLiquidWaveLayer(
-            canvas, fillRight, h,
-            baseY = h * 0.44f,
-            amp = amp * 0.85f,
-            freq = 0.026f,
-            phase = -speed * 0.8f,
-            color = Color.argb(65, 160, 245, 255)
+            canvas, fillRight, h, h * 0.44f, amp * 0.85f, 0.026f, -speed * 0.8f,
+            Color.argb(65, 160, 245, 255)
         )
-        // Front crisp foamy crest wave.
         drawLiquidWaveLayer(
-            canvas, fillRight, h,
-            baseY = h * 0.54f,
-            amp = amp,
-            freq = 0.036f,
-            phase = speed,
-            color = Color.argb(95, 255, 255, 255)
+            canvas, fillRight, h, h * 0.54f, amp, 0.036f, speed,
+            Color.argb(95, 255, 255, 255)
         )
 
-        // Gentle rising underwater micro-bubbles.
         fxPaint.shader = null
         for (i in 0 until 7) {
             val bxSeed = (i * 0.137f + 0.09f)
@@ -342,7 +335,7 @@ class LiquidPillSlider @JvmOverloads constructor(
             val rise = ((animTime * (0.35f + i * 0.07f) + i * 0.23f) % 1f)
             val by = h - rise * h
             val r = dp(1.3f + (i % 3) * 0.7f) * (0.7f + 0.4f * frac)
-            fxPaint.color = Color.argb((120 * (1f - rise)).toInt().coerceIn(0, 255), 210, 252, 255)
+            fxPaint.color = Color.argb((125 * (1f - rise)).toInt().coerceIn(0, 255), 210, 252, 255)
             canvas.drawCircle(bx, by, r, fxPaint)
         }
     }
@@ -376,17 +369,15 @@ class LiquidPillSlider @JvmOverloads constructor(
     private fun drawBassPulseEffect(canvas: Canvas, fillRight: Float, h: Float, frac: Float) {
         val cy = h * 0.5f
         val speed = animTime * (2.4f + frac * 1.4f + waveAgitation)
-        // Concentric seismic shockwaves traveling backward from the tip.
         fxStrokePaint.strokeWidth = dp(1.8f)
         for (i in 0 until 4) {
             val phase = (speed * 0.5f + i * 0.25f) % 1f
             val rx = fillRight - phase * minOf(fillRight * 0.85f, dp(120f))
             val radius = dp(6f) + phase * h * 0.75f
-            val alpha = ((1f - phase) * (130 + dragEnergy * 90)).toInt().coerceIn(0, 255)
+            val alpha = ((1f - phase) * (135 + dragEnergy * 90)).toInt().coerceIn(0, 255)
             fxStrokePaint.color = Color.argb(alpha, 255, 220, 238)
             canvas.drawCircle(rx, cy, radius, fxStrokePaint)
         }
-        // Subtle low-frequency sub-harmonic center ribbon.
         wavePath.reset()
         var x = 0f
         val subAmp = dp(2.2f) + frac * dp(3.2f) + waveAgitation * dp(2.5f)
@@ -401,7 +392,6 @@ class LiquidPillSlider @JvmOverloads constructor(
     }
 
     private fun drawSoundBoostEffect(canvas: Canvas, fillRight: Float, h: Float, frac: Float) {
-        // Traveling sonic plasma gleam + vertical reactive spectrum bars.
         val sweepX = ((animTime * 0.65f) % 1.4f - 0.2f) * fillRight
         fxPaint.shader = LinearGradient(
             sweepX - dp(40f), 0f, sweepX + dp(40f), 0f,
@@ -411,7 +401,6 @@ class LiquidPillSlider @JvmOverloads constructor(
         )
         canvas.drawRect(0f, 0f, fillRight, h, fxPaint)
 
-        // Subtle reactive EQ bars inside the pill fill.
         fxPaint.shader = null
         val barStep = dp(9f)
         val barWidth = dp(3f)
@@ -431,7 +420,6 @@ class LiquidPillSlider @JvmOverloads constructor(
     private fun drawSpatialOrbitEffect(canvas: Canvas, fillRight: Float, h: Float, frac: Float) {
         val cy = h * 0.5f
         fxStrokePaint.strokeWidth = dp(1.5f)
-        // Twin intertwined sinusoidal binaural 3D ribbons orbiting around each other.
         for (strand in 0..1) {
             wavePath.reset()
             var x = 0f
@@ -449,13 +437,44 @@ class LiquidPillSlider @JvmOverloads constructor(
             }
             canvas.drawPath(wavePath, fxStrokePaint)
         }
-        // Orbiting spatial dot.
         val orbFrac = 0.5f + 0.42f * cos(animTime * 2.2f)
         val orbX = fillRight * orbFrac
         val orbY = cy + sin(animTime * 4.4f) * (h * 0.22f)
         fxPaint.shader = null
         fxPaint.color = Color.argb(180, 220, 252, 255)
         canvas.drawCircle(orbX, orbY, dp(2.8f), fxPaint)
+    }
+
+    private fun drawSpeedTimeEffect(canvas: Canvas, fillRight: Float, h: Float, frac: Float) {
+        // Flowing time chevrons moving faster as playback speed rises from 0.25x to 5.0x.
+        val speedRate = 0.4f + frac * 4.2f + waveAgitation
+        val spacing = dp(22f)
+        val offset = (animTime * speedRate * dp(18f)) % spacing
+        fxStrokePaint.strokeWidth = dp(1.6f)
+        var x = offset - spacing
+        while (x < fillRight) {
+            fxStrokePaint.color = Color.argb((85 + dragEnergy * 75).toInt(), 215, 255, 240)
+            val cy = h * 0.5f
+            val dx = dp(5f)
+            val dy = dp(6f)
+            canvas.drawLine(x, cy - dy, x + dx, cy, fxStrokePaint)
+            canvas.drawLine(x + dx, cy, x, cy + dy, fxStrokePaint)
+            x += spacing
+        }
+    }
+
+    private fun drawReverbEchoEffect(canvas: Canvas, fillRight: Float, h: Float, frac: Float) {
+        // Trailing expanding acoustic hall ripples drifting slowly across the capsule.
+        val cy = h * 0.5f
+        fxStrokePaint.strokeWidth = dp(1.4f)
+        for (i in 0 until 5) {
+            val t = (animTime * (0.45f + waveAgitation * 0.3f) + i * 0.2f) % 1f
+            val cx = fillRight * (0.25f + 0.65f * ((i * 0.23f) % 1f))
+            val r = dp(4f) + t * h * (0.45f + 0.45f * frac)
+            val alpha = ((1f - t) * (110 + frac * 70)).toInt().coerceIn(0, 255)
+            fxStrokePaint.color = Color.argb(alpha, 200, 225, 255)
+            canvas.drawCircle(cx, cy, r, fxStrokePaint)
+        }
     }
 
     private fun drawEqShimmerEffect(canvas: Canvas, fillRight: Float, h: Float) {
