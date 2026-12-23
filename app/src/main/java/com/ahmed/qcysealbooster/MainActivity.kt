@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -12,6 +13,9 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -21,18 +25,26 @@ import com.ahmed.qcysealbooster.databinding.ActivityMainBinding
 import com.ahmed.qcysealbooster.model.BoostPreset
 import com.ahmed.qcysealbooster.model.BoostRuntimeStatus
 import com.ahmed.qcysealbooster.model.BoostSettings
-import com.google.android.material.slider.Slider
+import com.ahmed.qcysealbooster.ui.LiquidGlassCardView
+import com.ahmed.qcysealbooster.ui.LiquidPillSlider
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private lateinit var glassCards: List<LiquidGlassCardView>
     private var isProgrammaticUiUpdate = false
+
+    private val backdropTickListener = {
+        if (::glassCards.isInitialized) {
+            glassCards.forEach { it.invalidate() }
+        }
+    }
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { /* Service works regardless, notification shows if granted */ }
+    ) { /* Service works regardless; notification displays when granted */ }
 
     private val pickAudioLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -52,8 +64,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        applyEdgeToEdgePadding()
+        setupLiquidGlassCards()
+        configureSliders()
 
         BoostRepository.ensureInitialized(this)
         requestNotificationPermissionIfNeeded()
@@ -67,6 +84,103 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_REFRESH_STATUS)
+    }
+
+    override fun onDestroy() {
+        binding.liquidBackdrop.removeTickListener(backdropTickListener)
+        super.onDestroy()
+    }
+
+    private fun applyEdgeToEdgePadding() {
+        val basePadH = (16f * resources.displayMetrics.density).roundToInt()
+        val basePadTop = (14f * resources.displayMetrics.density).roundToInt()
+        val basePadBottom = (28f * resources.displayMetrics.density).roundToInt()
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.contentContainer) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(
+                basePadH + bars.left,
+                basePadTop + bars.top,
+                basePadH + bars.right,
+                basePadBottom + bars.bottom
+            )
+            insets
+        }
+    }
+
+    private fun setupLiquidGlassCards() {
+        glassCards = listOf(
+            binding.cardHeader,
+            binding.cardHero,
+            binding.cardPresets,
+            binding.cardEq,
+            binding.cardTester,
+            binding.cardEngine
+        )
+        glassCards.forEach { it.bindBackdrop(binding.liquidBackdrop) }
+        binding.liquidBackdrop.addTickListener(backdropTickListener)
+        binding.scrollRoot.setOnScrollChangeListener { _, _, _, _, _ ->
+            glassCards.forEach { it.invalidate() }
+        }
+    }
+
+    private fun configureSliders() {
+        binding.sliderBoost.configure(
+            from = 100f,
+            to = 300f,
+            step = 1f,
+            initial = 225f,
+            label = "Loudness Boost",
+            suffix = "%",
+            startColor = Color.parseColor("#00D8FF"),
+            endColor = Color.parseColor("#5C6BFF")
+        )
+        binding.sliderBass.configure(
+            from = 0f,
+            to = 100f,
+            step = 1f,
+            initial = 85f,
+            label = "Bass Seal Pressure",
+            suffix = "%",
+            startColor = Color.parseColor("#FF4D8D"),
+            endColor = Color.parseColor("#FF7A59")
+        )
+        binding.sliderImmersion.configure(
+            from = 0f,
+            to = 100f,
+            step = 1f,
+            initial = 45f,
+            label = "جوا الأغنية (3D Immersion)",
+            suffix = "%",
+            startColor = Color.parseColor("#7C4DFF"),
+            endColor = Color.parseColor("#00E5FF")
+        )
+
+        binding.sliderEqSub.configure(
+            from = -4f, to = 10f, step = 0.5f, initial = 8.5f,
+            label = "Sub-Bass (45 Hz)", suffix = " dB", plusSign = true,
+            startColor = Color.parseColor("#FF4D8D"), endColor = Color.parseColor("#FF7A59")
+        )
+        binding.sliderEqPunch.configure(
+            from = -4f, to = 9.5f, step = 0.5f, initial = 7.5f,
+            label = "Seal Punch (80 Hz)", suffix = " dB", plusSign = true,
+            startColor = Color.parseColor("#FF5C8D"), endColor = Color.parseColor("#9C4DFF")
+        )
+        binding.sliderEqWarmth.configure(
+            from = -4f, to = 7f, step = 0.5f, initial = 3.5f,
+            label = "Warm Wrap (130 Hz)", suffix = " dB", plusSign = true,
+            startColor = Color.parseColor("#7C4DFF"), endColor = Color.parseColor("#4DA6FF")
+        )
+        binding.sliderEqVocals.configure(
+            from = -6f, to = 6f, step = 0.5f, initial = 1.0f,
+            label = "Vocal Core (1 kHz)", suffix = " dB", plusSign = true,
+            startColor = Color.parseColor("#00C4FF"), endColor = Color.parseColor("#49F2B8")
+        )
+        binding.sliderEqAir.configure(
+            from = -6f, to = 5f, step = 0.5f, initial = -0.5f,
+            label = "Silk Air (10 kHz)", suffix = " dB", plusSign = true,
+            startColor = Color.parseColor("#49F2B8"), endColor = Color.parseColor("#00E5FF")
+        )
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -94,9 +208,11 @@ class MainActivity : AppCompatActivity() {
                 it.copy(
                     masterEnabled = true,
                     preset = p,
-                    boostPercent = 300,
-                    bassSlamPercent = 100,
-                    limiterEnabled = true
+                    boostPercent = p.defaultBoostPercent,
+                    bassSlamPercent = p.defaultBassPercent,
+                    immersionPercent = p.defaultImmersionPercent,
+                    limiterEnabled = true,
+                    rawOverdriveEnabled = false
                 )
             }
             BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_START_OR_SYNC)
@@ -107,25 +223,34 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Boost killed & bypassed", Toast.LENGTH_SHORT).show()
         }
 
-        binding.sliderBoost.addOnChangeListener { _, value, fromUser ->
-            if (!fromUser || isProgrammaticUiUpdate) return@addOnChangeListener
-            val pct = value.roundToInt().coerceIn(100, 300)
-            BoostRepository.updateSettings(this) { it.copy(boostPercent = pct) }
+        binding.sliderBoost.onValueChangedListener = { value, fromUser ->
+            if (fromUser && !isProgrammaticUiUpdate) {
+                val pct = value.roundToInt().coerceIn(100, 300)
+                BoostRepository.updateSettings(this) { it.copy(boostPercent = pct) }
+            }
         }
 
-        binding.sliderBass.addOnChangeListener { _, value, fromUser ->
-            if (!fromUser || isProgrammaticUiUpdate) return@addOnChangeListener
-            val pct = value.roundToInt().coerceIn(0, 100)
-            BoostRepository.updateSettings(this) { it.copy(bassSlamPercent = pct) }
+        binding.sliderBass.onValueChangedListener = { value, fromUser ->
+            if (fromUser && !isProgrammaticUiUpdate) {
+                val pct = value.roundToInt().coerceIn(0, 100)
+                BoostRepository.updateSettings(this) { it.copy(bassSlamPercent = pct) }
+            }
+        }
+
+        binding.sliderImmersion.onValueChangedListener = { value, fromUser ->
+            if (fromUser && !isProgrammaticUiUpdate) {
+                val pct = value.roundToInt().coerceIn(0, 100)
+                BoostRepository.updateSettings(this) { it.copy(immersionPercent = pct) }
+            }
         }
 
         binding.chipGroupPresets.setOnCheckedStateChangeListener { _, checkedIds ->
             if (isProgrammaticUiUpdate || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
             val preset = when (checkedIds.first()) {
                 R.id.chipHandPress -> BoostPreset.HAND_PRESS_SEAL
-                R.id.chipMaxLoudness -> BoostPreset.MAX_LOUDNESS
+                R.id.chipInside3D -> BoostPreset.DEEP_IMMERSION
                 R.id.chipSubQuake -> BoostPreset.SUB_QUAKE
-                R.id.chipQcyBalanced -> BoostPreset.QCY_CLARITY
+                R.id.chipCleanLoud -> BoostPreset.CLEAN_LOUDNESS
                 R.id.chipCustom -> BoostPreset.CUSTOM
                 else -> BoostPreset.HAND_PRESS_SEAL
             }
@@ -136,7 +261,8 @@ class MainActivity : AppCompatActivity() {
                     current.copy(
                         preset = preset,
                         boostPercent = preset.defaultBoostPercent,
-                        bassSlamPercent = preset.defaultBassPercent
+                        bassSlamPercent = preset.defaultBassPercent,
+                        immersionPercent = preset.defaultImmersionPercent
                     )
                 }
             }
@@ -187,13 +313,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindEqSlider(
-        slider: Slider,
+        slider: LiquidPillSlider,
         updater: (BoostSettings, Float) -> BoostSettings
     ) {
-        slider.addOnChangeListener { _, value, fromUser ->
-            if (!fromUser || isProgrammaticUiUpdate) return@addOnChangeListener
-            val snapped = ((value * 2f).roundToInt() / 2f)
-            BoostRepository.updateSettings(this) { current -> updater(current, snapped) }
+        slider.onValueChangedListener = { value, fromUser ->
+            if (fromUser && !isProgrammaticUiUpdate) {
+                val snapped = ((value * 2f).roundToInt() / 2f)
+                BoostRepository.updateSettings(this) { current -> updater(current, snapped) }
+            }
         }
     }
 
@@ -216,42 +343,40 @@ class MainActivity : AppCompatActivity() {
             binding.switchMaster.isChecked = s.masterEnabled
             binding.switchMaster.text = if (s.masterEnabled) "ON" else "OFF"
 
-            binding.boostMeter.setMeterState(s.boostPercent, s.bassSlamPercent, s.masterEnabled)
-            binding.tvBoostPercent.text = "${s.boostPercent}%"
-            binding.tvBassPercent.text = "${s.bassSlamPercent}%"
+            binding.liquidBackdrop.setActiveEnergy(s.masterEnabled, s.bassSlamPercent)
+            binding.boostMeter.setMeterState(
+                s.boostPercent,
+                s.bassSlamPercent,
+                s.immersionPercent,
+                s.masterEnabled
+            )
 
-            setSliderSafely(binding.sliderBoost, s.boostPercent.toFloat())
-            setSliderSafely(binding.sliderBass, s.bassSlamPercent.toFloat())
+            binding.sliderBoost.value = s.boostPercent.toFloat()
+            binding.sliderBass.value = s.bassSlamPercent.toFloat()
+            binding.sliderImmersion.value = s.immersionPercent.toFloat()
 
             binding.tvPresetSubtitle.text = s.preset.subtitle
             val chipId = when (s.preset) {
                 BoostPreset.HAND_PRESS_SEAL -> R.id.chipHandPress
-                BoostPreset.MAX_LOUDNESS -> R.id.chipMaxLoudness
+                BoostPreset.DEEP_IMMERSION -> R.id.chipInside3D
                 BoostPreset.SUB_QUAKE -> R.id.chipSubQuake
-                BoostPreset.QCY_CLARITY -> R.id.chipQcyBalanced
+                BoostPreset.CLEAN_LOUDNESS -> R.id.chipCleanLoud
                 BoostPreset.CUSTOM -> R.id.chipCustom
             }
             if (binding.chipGroupPresets.checkedChipId != chipId) {
                 binding.chipGroupPresets.check(chipId)
             }
 
-            val subVal = if (s.preset == BoostPreset.CUSTOM) s.customSubBassDb else s.preset.subBassDb
-            val punchVal = if (s.preset == BoostPreset.CUSTOM) s.customPunchDb else s.preset.punchBassDb
-            val warmthVal = if (s.preset == BoostPreset.CUSTOM) s.customWarmthDb else s.preset.warmthDb
-            val vocalsVal = if (s.preset == BoostPreset.CUSTOM) s.customVocalsDb else s.preset.vocalsDb
-            val airVal = if (s.preset == BoostPreset.CUSTOM) s.customAirDb else s.preset.airDb
-
-            setSliderSafely(binding.sliderEqSub, subVal)
-            setSliderSafely(binding.sliderEqPunch, punchVal)
-            setSliderSafely(binding.sliderEqWarmth, warmthVal)
-            setSliderSafely(binding.sliderEqVocals, vocalsVal)
-            setSliderSafely(binding.sliderEqAir, airVal)
-
-            binding.tvEqSub.text = formatDb(subVal)
-            binding.tvEqPunch.text = formatDb(punchVal)
-            binding.tvEqWarmth.text = formatDb(warmthVal)
-            binding.tvEqVocals.text = formatDb(vocalsVal)
-            binding.tvEqAir.text = formatDb(airVal)
+            binding.sliderEqSub.value =
+                if (s.preset == BoostPreset.CUSTOM) s.customSubBassDb else s.preset.subBassDb
+            binding.sliderEqPunch.value =
+                if (s.preset == BoostPreset.CUSTOM) s.customPunchDb else s.preset.punchBassDb
+            binding.sliderEqWarmth.value =
+                if (s.preset == BoostPreset.CUSTOM) s.customWarmthDb else s.preset.wrapWarmthDb
+            binding.sliderEqVocals.value =
+                if (s.preset == BoostPreset.CUSTOM) s.customVocalsDb else s.preset.vocalsDb
+            binding.sliderEqAir.value =
+                if (s.preset == BoostPreset.CUSTOM) s.customAirDb else s.preset.silkAirDb
 
             binding.switchLimiter.isChecked = s.limiterEnabled
             binding.switchOverdrive.isChecked = s.rawOverdriveEnabled
@@ -271,36 +396,18 @@ class MainActivity : AppCompatActivity() {
         val diagText = buildString {
             appendLine("Service: ${if (r.serviceRunning) "Running" else "Standby"} | Media Vol: ${r.mediaVolumePercent}%")
             if (r.sessions.isEmpty()) {
-                append("No active sessions yet. Play Spotify/YouTube Music or tap 'Play Bass Test'.")
+                append("Play Spotify/YouTube Music or tap 'Play Bass Test'.")
             } else {
                 r.sessions.forEach { sess ->
                     val state = if (sess.active) "ACTIVE" else "STANDBY"
                     appendLine("[#${sess.sessionId}] ${sess.packageName} -> $state (${sess.engineLabel})")
                 }
                 if (r.sessions.none { it.sessionId > 0 }) {
-                    append("Tip: لو Spotify/YouTube Music شغال قبل ما تفتح البرنامج، اعمل Pause و Play عشان يلقط الجلسة.")
+                    append("Tip: لو الأغنية شغالة قبل البرنامج اعمل Pause و Play عشان يلقطها.")
                 }
             }
         }.trimEnd()
         binding.tvDiagnostics.text = diagText
-    }
-
-    private fun setSliderSafely(slider: Slider, rawValue: Float) {
-        val clamped = rawValue.coerceIn(slider.valueFrom, slider.valueTo)
-        val step = slider.stepSize
-        val aligned = if (step > 0f) {
-            ((clamped / step).roundToInt() * step).coerceIn(slider.valueFrom, slider.valueTo)
-        } else {
-            clamped
-        }
-        if (slider.value != aligned) {
-            slider.value = aligned
-        }
-    }
-
-    private fun formatDb(db: Float): String {
-        val sign = if (db >= 0f) "+" else ""
-        return "$sign${"%.1f".format(db)} dB"
     }
 
     private fun resolveDisplayName(uri: android.net.Uri): String? {

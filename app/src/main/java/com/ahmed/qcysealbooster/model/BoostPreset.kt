@@ -1,7 +1,9 @@
 package com.ahmed.qcysealbooster.model
 
 /**
- * Built-in acoustic tuning presets tailored for QCY H3 Lite over-ear Bluetooth headphones.
+ * Acoustic tuning presets engineered for QCY H3 Lite over-ear headphones.
+ * Focuses on warm sub-bass chest pressure, anti-rattle sub-32Hz filtering,
+ * anti-harshness upper-mid smoothing (zero "سرسعة"), and binaural immersion.
  */
 enum class BoostPreset(
     val id: String,
@@ -9,77 +11,89 @@ enum class BoostPreset(
     val subtitle: String,
     val defaultBoostPercent: Int,
     val defaultBassPercent: Int,
-    val subBassDb: Float,   // ~45 Hz
-    val punchBassDb: Float, // ~80 Hz
-    val warmthDb: Float,    // ~220 Hz
-    val mudCutDb: Float,    // ~450 Hz (reduces boxiness)
-    val vocalsDb: Float,    // ~2 kHz
-    val airDb: Float        // ~8 kHz+
+    val defaultImmersionPercent: Int,
+    val subBassDb: Float,   // 32 - 58 Hz (clean deep pressure)
+    val punchBassDb: Float, // 58 - 95 Hz (tight kick thump)
+    val wrapWarmthDb: Float,// 95 - 165 Hz ("inside the song" warmth)
+    val lowMidTrimDb: Float,// 165 - 340 Hz (prevents boxy mud)
+    val vocalsDb: Float,    // 750 - 1500 Hz (intimate vocal presence)
+    val antiHarshDb: Float, // 1500 - 7200 Hz (eliminates harsh "سرسعة")
+    val silkAirDb: Float    // 7200 - 16000 Hz (soft warm air)
 ) {
     HAND_PRESS_SEAL(
         id = "hand_press_seal",
-        title = "Hand-Press 300%",
-        subtitle = "كأني دايس على السماعة — أقصى عزل وخبطة",
-        defaultBoostPercent = 270,
-        defaultBassPercent = 90,
-        subBassDb = 11.5f,
-        punchBassDb = 10.0f,
-        warmthDb = 3.5f,
-        mudCutDb = -2.5f,
-        vocalsDb = 2.5f,
-        airDb = 2.5f
+        title = "Hand-Press Seal",
+        subtitle = "كأني دايس على السماعة — بيز تقيل وناعم وجوا الأغنية من غير زنة",
+        defaultBoostPercent = 225,
+        defaultBassPercent = 85,
+        defaultImmersionPercent = 45,
+        subBassDb = 8.5f,
+        punchBassDb = 7.5f,
+        wrapWarmthDb = 3.5f,
+        lowMidTrimDb = -1.5f,
+        vocalsDb = 1.0f,
+        antiHarshDb = -2.2f,
+        silkAirDb = -0.5f
     ),
-    MAX_LOUDNESS(
-        id = "max_loudness",
-        title = "300% Max Loudness",
-        subtitle = "أعلى صوت مسموح مع حماية Limiter",
-        defaultBoostPercent = 300,
-        defaultBassPercent = 65,
+    DEEP_IMMERSION(
+        id = "deep_immersion",
+        title = "Inside Song 3D",
+        subtitle = "الأغنية شغالة جواك — إحساس محيطي ودافي حوالين ودنك",
+        defaultBoostPercent = 215,
+        defaultBassPercent = 75,
+        defaultImmersionPercent = 70,
         subBassDb = 7.5f,
-        punchBassDb = 7.0f,
-        warmthDb = 2.0f,
-        mudCutDb = -2.0f,
-        vocalsDb = 4.0f,
-        airDb = 3.5f
+        punchBassDb = 6.5f,
+        wrapWarmthDb = 4.0f,
+        lowMidTrimDb = -1.5f,
+        vocalsDb = 1.5f,
+        antiHarshDb = -2.0f,
+        silkAirDb = 0.0f
     ),
     SUB_QUAKE(
         id = "sub_quake",
-        title = "Sub-Bass Quake",
-        subtitle = "تركيز كامل على الـ Sub-Bass والـ Trap/Mahraganat",
-        defaultBoostPercent = 250,
+        title = "Clean Sub Quake",
+        subtitle = "أقصى هزة بيز نضيفة للـ Trap والمهرجانات من غير ما السماعة تزن",
+        defaultBoostPercent = 240,
         defaultBassPercent = 100,
-        subBassDb = 13.0f,
-        punchBassDb = 11.0f,
-        warmthDb = 2.5f,
-        mudCutDb = -3.0f,
-        vocalsDb = 1.0f,
-        airDb = 2.0f
+        defaultImmersionPercent = 35,
+        subBassDb = 9.5f,
+        punchBassDb = 8.5f,
+        wrapWarmthDb = 3.0f,
+        lowMidTrimDb = -2.0f,
+        vocalsDb = 0.5f,
+        antiHarshDb = -2.5f,
+        silkAirDb = -0.5f
     ),
-    QCY_CLARITY(
-        id = "qcy_clarity",
-        title = "QCY H3 Balanced",
-        subtitle = "صوت نضيف ومتوازن لـ QCY H3 Lite",
-        defaultBoostPercent = 210,
-        defaultBassPercent = 55,
-        subBassDb = 6.5f,
+    CLEAN_LOUDNESS(
+        id = "clean_loudness",
+        title = "Clean 300% Loud",
+        subtitle = "أعلى صوت نضيف ومليان من غير سرسعة في الودن",
+        defaultBoostPercent = 285,
+        defaultBassPercent = 65,
+        defaultImmersionPercent = 30,
+        subBassDb = 6.0f,
         punchBassDb = 5.5f,
-        warmthDb = 1.0f,
-        mudCutDb = -2.0f,
-        vocalsDb = 3.0f,
-        airDb = 3.0f
+        wrapWarmthDb = 2.5f,
+        lowMidTrimDb = -1.5f,
+        vocalsDb = 2.0f,
+        antiHarshDb = -1.5f,
+        silkAirDb = 0.5f
     ),
     CUSTOM(
         id = "custom",
         title = "Custom EQ",
-        subtitle = "تعديل يدوي كامل لكل الترددات",
-        defaultBoostPercent = 240,
-        defaultBassPercent = 80,
-        subBassDb = 9.0f,
-        punchBassDb = 8.0f,
-        warmthDb = 2.0f,
-        mudCutDb = -1.5f,
-        vocalsDb = 2.5f,
-        airDb = 2.0f
+        subtitle = "تحكم يدوي كامل في كل الترددات",
+        defaultBoostPercent = 225,
+        defaultBassPercent = 85,
+        defaultImmersionPercent = 45,
+        subBassDb = 8.5f,
+        punchBassDb = 7.5f,
+        wrapWarmthDb = 3.5f,
+        lowMidTrimDb = -1.5f,
+        vocalsDb = 1.0f,
+        antiHarshDb = -2.0f,
+        silkAirDb = -0.5f
     );
 
     companion object {

@@ -14,17 +14,18 @@ class BoostPreferences(context: Context) {
     fun load(): BoostSettings {
         return BoostSettings(
             masterEnabled = prefs.getBoolean(KEY_MASTER_ENABLED, false),
-            boostPercent = prefs.getInt(KEY_BOOST_PERCENT, 270).coerceIn(100, 300),
-            bassSlamPercent = prefs.getInt(KEY_BASS_SLAM, 90).coerceIn(0, 100),
+            boostPercent = prefs.getInt(KEY_BOOST_PERCENT, 225).coerceIn(100, 300),
+            bassSlamPercent = prefs.getInt(KEY_BASS_SLAM, 85).coerceIn(0, 100),
+            immersionPercent = prefs.getInt(KEY_IMMERSION, 45).coerceIn(0, 100),
             preset = BoostPreset.fromId(prefs.getString(KEY_PRESET, BoostPreset.HAND_PRESS_SEAL.id)),
             limiterEnabled = prefs.getBoolean(KEY_LIMITER, true),
             rawOverdriveEnabled = prefs.getBoolean(KEY_RAW_OVERDRIVE, false),
             globalMixEnabled = prefs.getBoolean(KEY_GLOBAL_MIX, true),
-            customSubBassDb = prefs.getFloat(KEY_CUSTOM_SUB, 9.0f),
-            customPunchDb = prefs.getFloat(KEY_CUSTOM_PUNCH, 8.0f),
-            customWarmthDb = prefs.getFloat(KEY_CUSTOM_WARMTH, 2.0f),
-            customVocalsDb = prefs.getFloat(KEY_CUSTOM_VOCALS, 2.5f),
-            customAirDb = prefs.getFloat(KEY_CUSTOM_AIR, 2.0f)
+            customSubBassDb = prefs.getFloat(KEY_CUSTOM_SUB, 8.5f).coerceIn(-4f, 10f),
+            customPunchDb = prefs.getFloat(KEY_CUSTOM_PUNCH, 7.5f).coerceIn(-4f, 9.5f),
+            customWarmthDb = prefs.getFloat(KEY_CUSTOM_WARMTH, 3.5f).coerceIn(-4f, 7f),
+            customVocalsDb = prefs.getFloat(KEY_CUSTOM_VOCALS, 1.0f).coerceIn(-6f, 6f),
+            customAirDb = prefs.getFloat(KEY_CUSTOM_AIR, -0.5f).coerceIn(-6f, 5f)
         )
     }
 
@@ -33,6 +34,7 @@ class BoostPreferences(context: Context) {
             .putBoolean(KEY_MASTER_ENABLED, settings.masterEnabled)
             .putInt(KEY_BOOST_PERCENT, settings.boostPercent)
             .putInt(KEY_BASS_SLAM, settings.bassSlamPercent)
+            .putInt(KEY_IMMERSION, settings.immersionPercent)
             .putString(KEY_PRESET, settings.preset.id)
             .putBoolean(KEY_LIMITER, settings.limiterEnabled)
             .putBoolean(KEY_RAW_OVERDRIVE, settings.rawOverdriveEnabled)
@@ -46,10 +48,11 @@ class BoostPreferences(context: Context) {
     }
 
     private companion object {
-        const val PREFS_NAME = "qcy_seal_booster_prefs"
+        const val PREFS_NAME = "qcy_seal_booster_prefs_v2"
         const val KEY_MASTER_ENABLED = "master_enabled"
         const val KEY_BOOST_PERCENT = "boost_percent"
         const val KEY_BASS_SLAM = "bass_slam"
+        const val KEY_IMMERSION = "immersion_percent"
         const val KEY_PRESET = "preset"
         const val KEY_LIMITER = "limiter"
         const val KEY_RAW_OVERDRIVE = "raw_overdrive"

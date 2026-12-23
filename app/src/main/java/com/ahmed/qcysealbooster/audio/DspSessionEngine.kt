@@ -3,18 +3,18 @@ package com.ahmed.qcysealbooster.audio
 import android.media.audiofx.BassBoost
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.LoudnessEnhancer
+import android.media.audiofx.Virtualizer
 import android.util.Log
 import com.ahmed.qcysealbooster.model.BoostSettings
 import kotlin.math.roundToInt
 
 /**
- * Manages the full native DSP chain for a single audio session ID (either a specific media
- * player's session or global mix session 0).
+ * Clean, zero-buzz DSP engine for a single audio session.
  *
- * Primary chain uses [DynamicsProcessing] (InputGain -> 10-band PreEQ -> 3-band MBC ->
- * 10-band PostEQ -> Brickwall Limiter) so volume boost and heavy sub-bass stay punchy without
- * harsh digital clipping. Optionally layers [LoudnessEnhancer] and [BassBoost], and gracefully
- * falls back to them if [DynamicsProcessing] is rejected by the device HAL for a given session.
+ * Uses [DynamicsProcessing] with a single calibrated Pre-EQ stage (Post-EQ off to avoid
+ * double-stacking gain), a transient-friendly 3-band MBC (slow attack on lows so kicks punch
+ * cleanly without buzz, zero treble fizz boost), and a soft-cushion output limiter (-2.0 dBFS).
+ * Adds gentle binaural headphone stage via [Virtualizer] for "inside the track" immersion.
  */
 class DspSessionEngine(
     val sessionId: Int,
@@ -23,6 +23,9 @@ class DspSessionEngine(
     private var dynamicsProcessing: DynamicsProcessing? = null
     private var loudnessEnhancer: LoudnessEnhancer? = null
     private var bassBoost: BassBoost? = null
+
+    @Suppress("DEPRECATION")
+    private var virtualizer: Virtualizer? = null
 
     var engineLabel: String = "Initializing"
         private set
@@ -51,6 +54,8 @@ class DspSessionEngine(
         }
 
         val usingDp = dynamicsProcessing != null
+        applyVirtualizerStage(settings)
+
         val wantLoudness = !usingDp || settings.rawOverdriveEnabled
         val wantBassBoost = !usingDp
 
@@ -68,7 +73,8 @@ class DspSessionEngine(
 
         engineLabel = buildString {
             if (usingDp) {
-                append("DynamicsProcessing + Limiter")
+                append("Clean Seal DSP")
+                if (virtualizer != null && settings.immersionPercent > 0) append(" + 3D Stage")
                 if (settings.rawOverdriveEnabled) append(" + Overdrive")
             } else if (loudnessEnhancer != null || bassBoost != null) {
                 append("Fallback Loudness+Bass")
@@ -88,7 +94,7 @@ class DspSessionEngine(
                 CHANNEL_COUNT,
                 true, BAND_FREQUENCIES.size,
                 true, MBC_CUTOFFS.size,
-                true, BAND_FREQUENCIES.size,
+                false, 0, // Post-EQ disabled so EQ gain is never doubled.
                 true
             )
             dynamicsProcessing = DynamicsProcessing(PRIORITY, sessionId, builder.build())
@@ -105,72 +111,98 @@ class DspSessionEngine(
         val boostNormalized = ((settings.boostPercent - 100).coerceIn(0, 200)) / 200f
         val bassNormalized = settings.bassSlamPercent.coerceIn(0, 100) / 100f
 
-        // Input gain drives the compressor & post-EQ smoothly up to +10.5 dB.
-        val inputGainDb = boostNormalized * 10.5f
+        // Controlled input drive (max +4.0 dB) keeps huge headroom so waveforms never buzz.
+        val inputGainDb = boostNormalized * 4.0f
         dp.setInputGainAllChannelsTo(inputGainDb)
 
-        // Pre-EQ shapes the bass slam & clarity before compression catches peaks.
+        // Single clean Pre-EQ stage shaped for warm physical earcup seal & anti-harshness.
         val tenBandGains = settings.resolveTenBandGainsDb()
         val preEq = DynamicsProcessing.Eq(true, true, BAND_FREQUENCIES.size)
-        val postEq = DynamicsProcessing.Eq(true, true, BAND_FREQUENCIES.size)
         for (i in BAND_FREQUENCIES.indices) {
-            val freq = BAND_FREQUENCIES[i]
-            val preGain = tenBandGains[i] * 0.65f
-            val postGain = tenBandGains[i] * 0.45f
-            preEq.setBand(i, DynamicsProcessing.EqBand(true, freq, preGain))
-            postEq.setBand(i, DynamicsProcessing.EqBand(true, freq, postGain))
+            preEq.setBand(i, DynamicsProcessing.EqBand(true, BAND_FREQUENCIES[i], tenBandGains[i]))
         }
         dp.setPreEqAllChannelsTo(preEq)
-        dp.setPostEqAllChannelsTo(postEq)
 
-        // 3-band Multi-band Compressor (Low, Mid, High) boosts perceived loudness up to ~300%.
+        // 3-band MBC: slow attack on low band lets kick punch naturally; highs are NOT boosted.
         val mbc = DynamicsProcessing.Mbc(true, true, MBC_CUTOFFS.size)
-        val lowPostGain = 1.5f + (boostNormalized * 5.0f) + (bassNormalized * 3.0f)
-        val midPostGain = 1.0f + (boostNormalized * 6.5f)
-        val highPostGain = 0.8f + (boostNormalized * 5.5f)
+        val lowPostGain = (1.0f + (boostNormalized * 3.0f) + (bassNormalized * 1.5f)).coerceAtMost(5.0f)
+        val midPostGain = (0.5f + (boostNormalized * 3.5f)).coerceAtMost(4.0f)
+        val highPostGain = (-0.5f + (boostNormalized * 1.0f)).coerceIn(-0.5f, 0.5f)
 
-        val lowThreshold = -18f - (boostNormalized * 8f) - (bassNormalized * 4f)
-        val midThreshold = -16f - (boostNormalized * 10f)
-        val highThreshold = -17f - (boostNormalized * 8f)
+        val lowThreshold = -18f - (boostNormalized * 4f) - (bassNormalized * 2f)
+        val midThreshold = -16f - (boostNormalized * 5f)
+        val highThreshold = -14f - (boostNormalized * 3f)
 
         mbc.setBand(
             0,
             DynamicsProcessing.MbcBand(
                 true, MBC_CUTOFFS[0],
-                8f, 95f, 3.0f + (bassNormalized * 1.2f), lowThreshold, 6f,
-                -90f, 1.0f, 0f, lowPostGain.coerceAtMost(9.5f)
+                24f, 135f, 2.0f + (bassNormalized * 0.4f), lowThreshold, 8f,
+                -90f, 1.0f, 0f, lowPostGain
             )
         )
         mbc.setBand(
             1,
             DynamicsProcessing.MbcBand(
                 true, MBC_CUTOFFS[1],
-                5f, 75f, 2.6f + (boostNormalized * 1.6f), midThreshold, 6f,
-                -90f, 1.0f, 0f, midPostGain.coerceAtMost(9.0f)
+                15f, 110f, 1.7f + (boostNormalized * 0.5f), midThreshold, 8f,
+                -90f, 1.0f, 0f, midPostGain
             )
         )
         mbc.setBand(
             2,
             DynamicsProcessing.MbcBand(
                 true, MBC_CUTOFFS[2],
-                4f, 65f, 2.4f + (boostNormalized * 1.4f), highThreshold, 6f,
-                -90f, 1.0f, 0f, highPostGain.coerceAtMost(8.5f)
+                12f, 90f, 1.5f + (boostNormalized * 0.3f), highThreshold, 8f,
+                -90f, 1.0f, 0f, highPostGain
             )
         )
         dp.setMbcAllChannelsTo(mbc)
 
-        // Output Brickwall Limiter caps digital peaks just under 0 dBFS to prevent ugly crackling.
+        // Smooth analog-style cushion limiter prevents Bluetooth codec saturation & buzz.
         val limiter = DynamicsProcessing.Limiter(
             true,
             settings.limiterEnabled,
             0,
-            1.0f,
-            55.0f,
-            12.0f,
-            -0.7f,
+            2.5f,
+            95.0f,
+            6.0f,
+            -2.0f,
             0.0f
         )
         dp.setLimiterAllChannelsTo(limiter)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applyVirtualizerStage(settings: BoostSettings) {
+        if (settings.immersionPercent <= 0) {
+            releaseVirtualizer()
+            return
+        }
+        if (virtualizer == null) {
+            virtualizer = try {
+                Virtualizer(PRIORITY, sessionId).apply {
+                    forceVirtualizationMode(Virtualizer.VIRTUALIZATION_MODE_BINAURAL)
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "Virtualizer init failed for session=$sessionId", t)
+                null
+            }
+        }
+        val virt = virtualizer ?: return
+        try {
+            if (virt.strengthSupported) {
+                // Capped at 650/1000 so stage feels wide & wrapping without hollow reverb.
+                val strength = ((settings.immersionPercent.coerceIn(0, 100) / 100f) * 650f)
+                    .roundToInt()
+                    .toShort()
+                virt.setStrength(strength)
+            }
+            virt.enabled = true
+        } catch (t: Throwable) {
+            Log.w(TAG, "Virtualizer apply failed for session=$sessionId", t)
+            releaseVirtualizer()
+        }
     }
 
     private fun applyLoudnessEnhancer(settings: BoostSettings, isFallback: Boolean) {
@@ -185,8 +217,7 @@ class DspSessionEngine(
         val le = loudnessEnhancer ?: return
         try {
             val boostNormalized = ((settings.boostPercent - 100).coerceIn(0, 200)) / 200f
-            // Overdrive mode adds up to +800 mB (+8 dB) on top; fallback mode goes up to +1600 mB.
-            val maxMillibels = if (isFallback) 1600f else 800f
+            val maxMillibels = if (isFallback) 900f else 450f
             le.setTargetGain((boostNormalized * maxMillibels).roundToInt())
             le.enabled = true
         } catch (t: Throwable) {
@@ -207,7 +238,7 @@ class DspSessionEngine(
         val bb = bassBoost ?: return
         try {
             if (bb.strengthSupported) {
-                val strength = ((settings.bassSlamPercent.coerceIn(0, 100) / 100f) * 1000f)
+                val strength = ((settings.bassSlamPercent.coerceIn(0, 100) / 100f) * 750f)
                     .roundToInt()
                     .toShort()
                 bb.setStrength(strength)
@@ -219,9 +250,14 @@ class DspSessionEngine(
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun setEffectsEnabled(enabled: Boolean) {
         try {
             dynamicsProcessing?.enabled = enabled
+        } catch (_: Throwable) {
+        }
+        try {
+            virtualizer?.enabled = enabled
         } catch (_: Throwable) {
         }
         try {
@@ -236,6 +272,7 @@ class DspSessionEngine(
 
     fun release() {
         releaseDynamicsProcessing()
+        releaseVirtualizer()
         releaseLoudnessEnhancer()
         releaseBassBoost()
         isActive = false
@@ -248,6 +285,17 @@ class DspSessionEngine(
         } catch (_: Throwable) {
         } finally {
             dynamicsProcessing = null
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun releaseVirtualizer() {
+        try {
+            virtualizer?.enabled = false
+            virtualizer?.release()
+        } catch (_: Throwable) {
+        } finally {
+            virtualizer = null
         }
     }
 
@@ -276,8 +324,8 @@ class DspSessionEngine(
         const val PRIORITY = 100
         const val CHANNEL_COUNT = 2
         val BAND_FREQUENCIES = floatArrayOf(
-            45f, 75f, 120f, 220f, 450f, 900f, 1800f, 3800f, 7500f, 18000f
+            32f, 58f, 95f, 165f, 340f, 750f, 1500f, 3400f, 7200f, 16000f
         )
-        val MBC_CUTOFFS = floatArrayOf(180f, 2500f, 20000f)
+        val MBC_CUTOFFS = floatArrayOf(165f, 2200f, 18000f)
     }
 }

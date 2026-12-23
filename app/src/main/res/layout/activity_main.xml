@@ -1,619 +1,471 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_dark"
-    android:fillViewport="true">
+    android:background="@color/bg_dark">
 
-    <LinearLayout
+    <!-- Animated fluid aurora background behind all Liquid Glass surfaces -->
+    <com.ahmed.qcysealbooster.ui.LiquidBackdropView
+        android:id="@+id/liquidBackdrop"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:layout_height="match_parent" />
 
-        <!-- Header -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollRoot"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:fillViewport="true">
+
         <LinearLayout
+            android:id="@+id/contentContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingBottom="12dp">
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="28dp">
 
-            <LinearLayout
-                android:layout_width="0dp"
+            <!-- Floating Glass Header Pill -->
+            <com.ahmed.qcysealbooster.ui.LiquidGlassCardView
+                android:id="@+id/cardHeader"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:layout_marginBottom="14dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="QCY SEAL BOOSTER"
-                    android:textColor="@color/text_primary"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="18dp"
+                    android:paddingVertical="14dp">
 
-                <TextView
-                    android:id="@+id/tvOutputDevice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="Checking audio output..."
-                    android:textColor="@color/accent_cyan"
-                    android:textSize="12sp" />
-            </LinearLayout>
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switchMaster"
-                android:layout_width="wrap_content"
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.02"
+                            android:text="QCY Seal"
+                            android:textColor="@color/text_primary"
+                            android:textSize="21sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvOutputDevice"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Checking audio output..."
+                            android:textColor="#8AF2FF"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchMaster"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="ON"
+                        android:textColor="@color/text_primary" />
+                </LinearLayout>
+            </com.ahmed.qcysealbooster.ui.LiquidGlassCardView>
+
+            <!-- Hero Liquid Dial & iOS Control-Center Pill Sliders -->
+            <com.ahmed.qcysealbooster.ui.LiquidGlassCardView
+                android:id="@+id/cardHero"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="ON"
-                android:textColor="@color/text_primary" />
+                android:layout_marginBottom="14dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <com.ahmed.qcysealbooster.ui.BoostMeterView
+                        android:id="@+id/boostMeter"
+                        android:layout_width="204dp"
+                        android:layout_height="204dp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="14dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnHandPressMax"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#CCFF4D8D"
+                            android:text="كأني دايس على السماعة"
+                            android:textColor="@color/text_primary"
+                            android:textStyle="bold"
+                            app:cornerRadius="24dp"
+                            app:strokeColor="#88FFFFFF"
+                            app:strokeWidth="1dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPanicKill"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="48dp"
+                            android:text="Kill Off"
+                            android:textColor="#FF8FA3"
+                            app:cornerRadius="24dp"
+                            app:strokeColor="#66FF4D6D" />
+                    </LinearLayout>
+
+                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                        android:id="@+id/sliderBoost"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginBottom="10dp" />
+
+                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                        android:id="@+id/sliderBass"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginBottom="10dp" />
+
+                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                        android:id="@+id/sliderImmersion"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp" />
+                </LinearLayout>
+            </com.ahmed.qcysealbooster.ui.LiquidGlassCardView>
+
+            <!-- Acoustic Modes Glass Card -->
+            <com.ahmed.qcysealbooster.ui.LiquidGlassCardView
+                android:id="@+id/cardPresets"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Acoustic Seal Profiles"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvPresetSubtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:layout_marginBottom="12dp"
+                        android:text="كأني دايس على السماعة — بيز تقيل وناعم وجوا الأغنية من غير زنة"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/chipGroupPresets"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipHandPress"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Hand-Press Seal"
+                            app:chipBackgroundColor="#24FFFFFF"
+                            app:chipCornerRadius="20dp"
+                            app:chipStrokeColor="#55FFFFFF" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipInside3D"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Inside Song 3D"
+                            app:chipBackgroundColor="#24FFFFFF"
+                            app:chipCornerRadius="20dp"
+                            app:chipStrokeColor="#55FFFFFF" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipSubQuake"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Clean Sub Quake"
+                            app:chipBackgroundColor="#24FFFFFF"
+                            app:chipCornerRadius="20dp"
+                            app:chipStrokeColor="#55FFFFFF" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipCleanLoud"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Clean 300% Loud"
+                            app:chipBackgroundColor="#24FFFFFF"
+                            app:chipCornerRadius="20dp"
+                            app:chipStrokeColor="#55FFFFFF" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipCustom"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Custom EQ"
+                            app:chipBackgroundColor="#24FFFFFF"
+                            app:chipCornerRadius="20dp"
+                            app:chipStrokeColor="#55FFFFFF" />
+                    </com.google.android.material.chip.ChipGroup>
+                </LinearLayout>
+            </com.ahmed.qcysealbooster.ui.LiquidGlassCardView>
+
+            <!-- Custom 5-Zone Warm EQ Pills -->
+            <com.ahmed.qcysealbooster.ui.LiquidGlassCardView
+                android:id="@+id/cardEq"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Warmth &amp; Seal Tuning"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:layout_marginBottom="12dp"
+                        android:text="ترددات تحت 32Hz مقصوصة عشان تمنع الزنة، والترددات الحادة متنعمة لمنع السرسعة"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+
+                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                        android:id="@+id/sliderEqSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp"
+                        android:layout_marginBottom="8dp" />
+
+                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                        android:id="@+id/sliderEqPunch"
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp"
+                        android:layout_marginBottom="8dp" />
+
+                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                        android:id="@+id/sliderEqWarmth"
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp"
+                        android:layout_marginBottom="8dp" />
+
+                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                        android:id="@+id/sliderEqVocals"
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp"
+                        android:layout_marginBottom="8dp" />
+
+                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                        android:id="@+id/sliderEqAir"
+                        android:layout_width="match_parent"
+                        android:layout_height="36dp" />
+                </LinearLayout>
+            </com.ahmed.qcysealbooster.ui.LiquidGlassCardView>
+
+            <!-- Instant A/B Test Card -->
+            <com.ahmed.qcysealbooster.ui.LiquidGlassCardView
+                android:id="@+id/cardTester"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Instant A/B Seal Test"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvTestTrackName"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:layout_marginBottom="12dp"
+                        android:text="Source: Built-in Deep Seal Groove"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPlayTest"
+                            android:layout_width="0dp"
+                            android:layout_height="46dp"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#BB6D4AFF"
+                            android:text="Play Bass Test"
+                            android:textColor="@color/text_primary"
+                            app:cornerRadius="23dp"
+                            app:strokeColor="#66FFFFFF"
+                            app:strokeWidth="1dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPickTrack"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="46dp"
+                            android:text="Pick Song"
+                            android:textColor="#90F4FF"
+                            app:cornerRadius="23dp"
+                            app:strokeColor="#778AF2FF" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.ahmed.qcysealbooster.ui.LiquidGlassCardView>
+
+            <!-- Engine Controls & Diagnostics -->
+            <com.ahmed.qcysealbooster.ui.LiquidGlassCardView
+                android:id="@+id/cardEngine"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:text="Audio Engine &amp; QCY Setup"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchLimiter"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="Soft Cushion Limiter (حماية ضد الزنة)"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchOverdrive"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Raw Overdrive (اختياري - زيادة حادة)"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchGlobalMix"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="Global System Mix (Session 0 + Apps)"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/tvDiagnostics"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:background="#28000000"
+                        android:fontFamily="monospace"
+                        android:padding="10dp"
+                        android:text="Waiting for audio session..."
+                        android:textColor="@color/success_green"
+                        android:textSize="11sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnBluetoothSettings"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:text="Bluetooth"
+                            android:textColor="@color/text_primary"
+                            android:textSize="11sp"
+                            app:cornerRadius="20dp"
+                            app:strokeColor="#55FFFFFF" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnDevOptions"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:text="Dev Options"
+                            android:textColor="@color/text_primary"
+                            android:textSize="11sp"
+                            app:cornerRadius="20dp"
+                            app:strokeColor="#55FFFFFF" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSoundSettings"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_weight="1"
+                            android:text="Sound FX"
+                            android:textColor="@color/text_primary"
+                            android:textSize="11sp"
+                            app:cornerRadius="20dp"
+                            app:strokeColor="#55FFFFFF" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.ahmed.qcysealbooster.ui.LiquidGlassCardView>
+
         </LinearLayout>
-
-        <!-- Hero Dial & Main Sliders -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="@color/surface_card"
-            app:cardCornerRadius="20dp"
-            app:strokeColor="@color/stroke_subtle"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_horizontal"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <com.ahmed.qcysealbooster.ui.BoostMeterView
-                    android:id="@+id/boostMeter"
-                    android:layout_width="210dp"
-                    android:layout_height="210dp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnHandPressMax"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:backgroundTint="@color/accent_bass"
-                        android:text="كأني دايس 300%"
-                        android:textColor="@color/text_primary"
-                        android:textStyle="bold"
-                        app:cornerRadius="14dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnPanicKill"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="48dp"
-                        android:text="Kill Off"
-                        android:textColor="@color/danger_red"
-                        app:cornerRadius="14dp"
-                        app:strokeColor="@color/danger_red" />
-                </LinearLayout>
-
-                <!-- Volume Boost Slider -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Volume Boost (Perceived Gain)"
-                        android:textColor="@color/text_primary"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvBoostPercent"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="270%"
-                        android:textColor="@color/accent_cyan"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/sliderBoost"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:stepSize="1"
-                    android:value="270"
-                    android:valueFrom="100"
-                    android:valueTo="300"
-                    app:thumbColor="@color/accent_cyan"
-                    app:trackColorActive="@color/accent_cyan"
-                    app:trackColorInactive="@color/surface_elevated" />
-
-                <!-- Bass Seal Slam Slider -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Bass Seal Slam (ضغط الودن)"
-                        android:textColor="@color/text_primary"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvBassPercent"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="90%"
-                        android:textColor="@color/accent_bass"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/sliderBass"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:stepSize="1"
-                    android:value="90"
-                    android:valueFrom="0"
-                    android:valueTo="100"
-                    app:thumbColor="@color/accent_bass"
-                    app:trackColorActive="@color/accent_bass"
-                    app:trackColorInactive="@color/surface_elevated" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Presets Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="@color/surface_card"
-            app:cardCornerRadius="18dp"
-            app:strokeColor="@color/stroke_subtle"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Sound Modes (QCY H3 Lite)"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvPresetSubtitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:layout_marginBottom="10dp"
-                    android:text="كأني دايس على السماعة — أقصى عزل وخبطة"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
-
-                <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/chipGroupPresets"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    app:selectionRequired="true"
-                    app:singleSelection="true">
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/chipHandPress"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Hand-Press 300%" />
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/chipMaxLoudness"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="300% Max Loudness" />
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/chipSubQuake"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Sub-Bass Quake" />
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/chipQcyBalanced"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="QCY H3 Balanced" />
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/chipCustom"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Custom EQ" />
-                </com.google.android.material.chip.ChipGroup>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Custom 5-Band EQ Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="@color/surface_card"
-            app:cardCornerRadius="18dp"
-            app:strokeColor="@color/stroke_subtle"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="5-Zone Custom EQ (dB)"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:layout_marginBottom="8dp"
-                    android:text="حرك أي شريط عشان تظبط الترددات على مزاجك"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
-
-                <!-- Band 1: Sub-Bass 45 Hz -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Sub-Bass (45 Hz)"
-                        android:textColor="@color/text_primary"
-                        android:textSize="12sp" />
-                    <TextView
-                        android:id="@+id/tvEqSub"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="+9.0 dB"
-                        android:textColor="@color/accent_bass"
-                        android:textSize="12sp" />
-                </LinearLayout>
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/sliderEqSub"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:stepSize="0.5"
-                    android:value="9.0"
-                    android:valueFrom="-6.0"
-                    android:valueTo="13.0" />
-
-                <!-- Band 2: Punch 80 Hz -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Punch Bass (80 Hz)"
-                        android:textColor="@color/text_primary"
-                        android:textSize="12sp" />
-                    <TextView
-                        android:id="@+id/tvEqPunch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="+8.0 dB"
-                        android:textColor="@color/accent_bass"
-                        android:textSize="12sp" />
-                </LinearLayout>
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/sliderEqPunch"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:stepSize="0.5"
-                    android:value="8.0"
-                    android:valueFrom="-6.0"
-                    android:valueTo="12.0" />
-
-                <!-- Band 3: Warmth 220 Hz -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Warmth / Body (220 Hz)"
-                        android:textColor="@color/text_primary"
-                        android:textSize="12sp" />
-                    <TextView
-                        android:id="@+id/tvEqWarmth"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="+2.0 dB"
-                        android:textColor="@color/accent_cyan"
-                        android:textSize="12sp" />
-                </LinearLayout>
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/sliderEqWarmth"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:stepSize="0.5"
-                    android:value="2.0"
-                    android:valueFrom="-6.0"
-                    android:valueTo="10.0" />
-
-                <!-- Band 4: Vocals 2 kHz -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Vocals &amp; Clarity (2 kHz)"
-                        android:textColor="@color/text_primary"
-                        android:textSize="12sp" />
-                    <TextView
-                        android:id="@+id/tvEqVocals"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="+2.5 dB"
-                        android:textColor="@color/accent_cyan"
-                        android:textSize="12sp" />
-                </LinearLayout>
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/sliderEqVocals"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:stepSize="0.5"
-                    android:value="2.5"
-                    android:valueFrom="-6.0"
-                    android:valueTo="10.0" />
-
-                <!-- Band 5: Sparkle 8 kHz -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Highs &amp; Air (8 kHz)"
-                        android:textColor="@color/text_primary"
-                        android:textSize="12sp" />
-                    <TextView
-                        android:id="@+id/tvEqAir"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="+2.0 dB"
-                        android:textColor="@color/accent_cyan"
-                        android:textSize="12sp" />
-                </LinearLayout>
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/sliderEqAir"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:stepSize="0.5"
-                    android:value="2.0"
-                    android:valueFrom="-6.0"
-                    android:valueTo="10.0" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- In-App Bass Tester Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="@color/surface_card"
-            app:cardCornerRadius="18dp"
-            app:strokeColor="@color/stroke_subtle"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Instant A/B Bass Tester"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvTestTrackName"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:layout_marginBottom="10dp"
-                    android:text="Source: Built-in 808 Bass Groove"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnPlayTest"
-                        android:layout_width="0dp"
-                        android:layout_height="46dp"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:backgroundTint="@color/accent_purple"
-                        android:text="Play Bass Test"
-                        android:textColor="@color/text_primary"
-                        app:cornerRadius="12dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnPickTrack"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="46dp"
-                        android:text="Pick Song"
-                        android:textColor="@color/accent_cyan"
-                        app:cornerRadius="12dp"
-                        app:strokeColor="@color/accent_cyan" />
-                </LinearLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Engine Settings & Live Diagnostics -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="@color/surface_card"
-            app:cardCornerRadius="18dp"
-            app:strokeColor="@color/stroke_subtle"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
-                    android:text="DSP Engine &amp; Diagnostics"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switchLimiter"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="Smart Anti-Clip Limiter (يمنع الزنة والتقطيع)"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp" />
-
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switchOverdrive"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Extra Raw Overdrive (+LoudnessEnhancer)"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp" />
-
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switchGlobalMix"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="Global System Mix (Session 0 + App Sessions)"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/tvDiagnostics"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@color/surface_elevated"
-                    android:fontFamily="monospace"
-                    android:padding="10dp"
-                    android:text="Waiting for audio session..."
-                    android:textColor="@color/success_green"
-                    android:textSize="11sp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="نصيحة لـ Samsung A56 + QCY H3 Lite: لو صوت البلوتوث لسه مقيد، افتح Developer Options واقفل Absolute Volume."
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnBluetoothSettings"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="40dp"
-                        android:layout_marginEnd="4dp"
-                        android:layout_weight="1"
-                        android:text="Bluetooth"
-                        android:textSize="11sp"
-                        app:cornerRadius="10dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnDevOptions"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="40dp"
-                        android:layout_marginEnd="4dp"
-                        android:layout_weight="1"
-                        android:text="Dev Options"
-                        android:textSize="11sp"
-                        app:cornerRadius="10dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnSoundSettings"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="40dp"
-                        android:layout_weight="1"
-                        android:text="Sound FX"
-                        android:textSize="11sp"
-                        app:cornerRadius="10dp" />
-                </LinearLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-    </LinearLayout>
-</androidx.core.widget.NestedScrollView>
+    </androidx.core.widget.NestedScrollView>
+</FrameLayout>
