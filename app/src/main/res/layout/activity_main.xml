@@ -8,7 +8,7 @@
     android:clipChildren="false"
     android:clipToPadding="false">
 
-    <!-- Pure AMOLED + crisp orbital/starfield detail layer refracted by LiquidGlassView -->
+    <!-- Pure AMOLED + Live Album Art + High-Contrast Orbital/Grid Stage for LiquidGlassView -->
     <com.ahmed.qcysealbooster.ui.LiquidBackdropView
         android:id="@+id/liquidBackdrop"
         android:layout_width="match_parent"
@@ -31,9 +31,9 @@
             android:orientation="vertical"
             android:paddingHorizontal="16dp"
             android:paddingTop="16dp"
-            android:paddingBottom="36dp">
+            android:paddingBottom="40dp">
 
-            <!-- Floating Real Liquid Glass Header -->
+            <!-- 1. Floating Crystal Liquid Glass Header -->
             <com.example.liquidglass.LiquidGlassView
                 android:id="@+id/cardHeader"
                 android:layout_width="match_parent"
@@ -41,14 +41,15 @@
                 android:layout_marginBottom="14dp"
                 app:adaptiveTint="false"
                 app:backdropSourceId="@id/liquidBackdrop"
-                app:bevelWidth="18dp"
-                app:blurAmount="0.16"
+                app:bevelWidth="20dp"
+                app:blurAmount="0.048"
                 app:cornerRadius="28dp"
-                app:dispersionStrength="0.22"
-                app:edgeSoftness="2dp"
-                app:glassMaterial="regular"
-                app:glassTint="#1CFFFFFF"
-                app:refractionHeight="11dp"
+                app:dispersionStrength="0.28"
+                app:edgeSoftness="1.5dp"
+                app:glassMaterial="clear"
+                app:glassTint="#16FFFFFF"
+                app:refractionHeight="16dp"
+                app:saturation="165"
                 app:sensorHighlight="true">
 
                 <LinearLayout
@@ -69,9 +70,9 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:letterSpacing="0.02"
-                            android:text="QCY Seal v4"
+                            android:text="QCY Seal"
                             android:textColor="@color/text_primary"
-                            android:textSize="21sp"
+                            android:textSize="22sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -80,7 +81,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:text="Checking audio output..."
-                            android:textColor="#8AF2FF"
+                            android:textColor="#9AF4FF"
                             android:textSize="12sp" />
                     </LinearLayout>
 
@@ -93,7 +94,216 @@
                 </LinearLayout>
             </com.example.liquidglass.LiquidGlassView>
 
-            <!-- Hero Dial & 1000% + Ocean Sliders -->
+            <!-- 2. Auto Background Now-Playing Liquid Glass Card -->
+            <com.example.liquidglass.LiquidGlassView
+                android:id="@+id/cardNowPlaying"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                app:adaptiveTint="false"
+                app:backdropSourceId="@id/liquidBackdrop"
+                app:bevelWidth="20dp"
+                app:blurAmount="0.048"
+                app:cornerRadius="28dp"
+                app:dispersionStrength="0.28"
+                app:edgeSoftness="1.5dp"
+                app:glassMaterial="clear"
+                app:glassTint="#18FFFFFF"
+                app:refractionHeight="18dp"
+                app:saturation="165"
+                app:sensorHighlight="true">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivAlbumArt"
+                            android:layout_width="54dp"
+                            android:layout_height="54dp"
+                            android:layout_marginEnd="12dp"
+                            android:background="@drawable/bg_glass_pill"
+                            android:contentDescription="Album Art"
+                            android:padding="2dp"
+                            android:scaleType="centerCrop"
+                            android:src="@drawable/ic_headphones_boost" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvBgAppBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="AUTO BACKGROUND DETECTOR"
+                                android:textColor="#8AF2FF"
+                                android:textSize="10.5sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvBgSongTitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="شغّل أي أغنية في Spotify أو YouTube"
+                                android:textColor="@color/text_primary"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvBgSongArtist"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="البرنامج بيلقط الأغنية وصورتها تلقائياً"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Grant Notification Access Button (shown when needed) -->
+                    <com.example.liquidglass.LiquidGlassButton
+                        android:id="@+id/btnEnableAutoDetect"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="12dp"
+                        android:text="تفعيل معرفة الأغاني تلقائياً (1-Tap)"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13sp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="14dp"
+                        app:blurAmount="0.045"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.28"
+                        app:glassMaterial="clear"
+                        app:glassTint="#5500C8E6"
+                        app:refractionHeight="11dp"
+                        app:sensorHighlight="true" />
+
+                    <!-- Remote Background Transport Controls -->
+                    <LinearLayout
+                        android:id="@+id/layoutBgControls"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:orientation="horizontal">
+
+                        <com.example.liquidglass.LiquidGlassButton
+                            android:id="@+id/btnBgPrev"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:text="Prev"
+                            android:textColor="#FFFFFF"
+                            android:textSize="12sp"
+                            app:adaptiveTint="false"
+                            app:backdropSourceId="@id/liquidBackdrop"
+                            app:bevelWidth="12dp"
+                            app:blurAmount="0.04"
+                            app:cornerRadius="999dp"
+                            app:dispersionStrength="0.24"
+                            app:glassMaterial="clear"
+                            app:glassTint="#22FFFFFF"
+                            app:refractionHeight="9dp" />
+
+                        <com.example.liquidglass.LiquidGlassButton
+                            android:id="@+id/btnBgPlayPause"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1.2"
+                            android:text="Play / Pause"
+                            android:textColor="#FFFFFF"
+                            android:textSize="12sp"
+                            app:adaptiveTint="false"
+                            app:backdropSourceId="@id/liquidBackdrop"
+                            app:bevelWidth="12dp"
+                            app:blurAmount="0.04"
+                            app:cornerRadius="999dp"
+                            app:dispersionStrength="0.26"
+                            app:glassMaterial="clear"
+                            app:glassTint="#4800C8E6"
+                            app:refractionHeight="9dp" />
+
+                        <com.example.liquidglass.LiquidGlassButton
+                            android:id="@+id/btnBgNext"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:text="Next"
+                            android:textColor="#FFFFFF"
+                            android:textSize="12sp"
+                            app:adaptiveTint="false"
+                            app:backdropSourceId="@id/liquidBackdrop"
+                            app:bevelWidth="12dp"
+                            app:blurAmount="0.04"
+                            app:cornerRadius="999dp"
+                            app:dispersionStrength="0.24"
+                            app:glassMaterial="clear"
+                            app:glassTint="#22FFFFFF"
+                            app:refractionHeight="9dp" />
+
+                        <com.example.liquidglass.LiquidGlassButton
+                            android:id="@+id/btnBgSyncHook"
+                            android:layout_width="wrap_content"
+                            android:layout_height="40dp"
+                            android:text="Sync"
+                            android:textColor="#9AF4FF"
+                            android:textSize="12sp"
+                            app:adaptiveTint="false"
+                            app:backdropSourceId="@id/liquidBackdrop"
+                            app:bevelWidth="12dp"
+                            app:blurAmount="0.04"
+                            app:cornerRadius="999dp"
+                            app:dispersionStrength="0.26"
+                            app:glassMaterial="clear"
+                            app:glassTint="#406D4AFF"
+                            app:refractionHeight="9dp" />
+                    </LinearLayout>
+
+                    <!-- Smart Local Match Button -->
+                    <com.example.liquidglass.LiquidGlassButton
+                        android:id="@+id/btnPlayMatchedLocal"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="8dp"
+                        android:text="تشغيل النسخة المحفوظة بـ Slowed + Reverb"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp"
+                        android:visibility="gone"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="12dp"
+                        app:blurAmount="0.04"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.26"
+                        app:glassMaterial="clear"
+                        app:glassTint="#55FF4D8D"
+                        app:refractionHeight="9dp" />
+                </LinearLayout>
+            </com.example.liquidglass.LiquidGlassView>
+
+            <!-- 3. Hero Dial & Real Liquid Glass Capsule Sliders -->
             <com.example.liquidglass.LiquidGlassView
                 android:id="@+id/cardHero"
                 android:layout_width="match_parent"
@@ -102,13 +312,14 @@
                 app:adaptiveTint="false"
                 app:backdropSourceId="@id/liquidBackdrop"
                 app:bevelWidth="22dp"
-                app:blurAmount="0.18"
+                app:blurAmount="0.048"
                 app:cornerRadius="30dp"
-                app:dispersionStrength="0.24"
-                app:edgeSoftness="2dp"
-                app:glassMaterial="regular"
-                app:glassTint="#16FFFFFF"
-                app:refractionHeight="13dp"
+                app:dispersionStrength="0.30"
+                app:edgeSoftness="1.5dp"
+                app:glassMaterial="clear"
+                app:glassTint="#14FFFFFF"
+                app:refractionHeight="20dp"
+                app:saturation="165"
                 app:sensorHighlight="true">
 
                 <LinearLayout
@@ -147,12 +358,13 @@
                             app:adaptiveTint="false"
                             app:backdropSourceId="@id/liquidBackdrop"
                             app:bevelWidth="14dp"
-                            app:blurAmount="0.12"
+                            app:blurAmount="0.042"
                             app:cornerRadius="999dp"
-                            app:dispersionStrength="0.28"
+                            app:dispersionStrength="0.30"
                             app:glassMaterial="clear"
-                            app:glassTint="#5900C8E6"
-                            app:refractionHeight="9dp"
+                            app:glassTint="#5500C8E6"
+                            app:refractionHeight="11dp"
+                            app:saturation="165"
                             app:sensorHighlight="true" />
 
                         <com.example.liquidglass.LiquidGlassButton
@@ -165,41 +377,109 @@
                             app:adaptiveTint="false"
                             app:backdropSourceId="@id/liquidBackdrop"
                             app:bevelWidth="14dp"
-                            app:blurAmount="0.12"
+                            app:blurAmount="0.042"
                             app:cornerRadius="999dp"
-                            app:dispersionStrength="0.24"
+                            app:dispersionStrength="0.26"
                             app:glassMaterial="clear"
                             app:glassTint="#44FF4D6D"
-                            app:refractionHeight="9dp"
+                            app:refractionHeight="11dp"
                             app:sensorHighlight="true" />
                     </LinearLayout>
 
-                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
-                        android:id="@+id/sliderBoost"
+                    <!-- Slider 1 wrapped in real LiquidGlassView lens -->
+                    <com.example.liquidglass.LiquidGlassView
+                        android:id="@+id/glassSliderBoost"
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginBottom="10dp" />
+                        android:layout_height="46dp"
+                        android:layout_marginBottom="10dp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="12dp"
+                        app:blurAmount="0.032"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.26"
+                        app:glassMaterial="clear"
+                        app:glassTint="#0CFFFFFF"
+                        app:refractionHeight="10dp"
+                        app:saturation="165">
 
-                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
-                        android:id="@+id/sliderOceanDepth"
-                        android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginBottom="10dp" />
+                        <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                            android:id="@+id/sliderBoost"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+                    </com.example.liquidglass.LiquidGlassView>
 
-                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
-                        android:id="@+id/sliderBass"
+                    <!-- Slider 2 wrapped in real LiquidGlassView lens -->
+                    <com.example.liquidglass.LiquidGlassView
+                        android:id="@+id/glassSliderDepth"
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginBottom="10dp" />
+                        android:layout_height="46dp"
+                        android:layout_marginBottom="10dp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="12dp"
+                        app:blurAmount="0.032"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.26"
+                        app:glassMaterial="clear"
+                        app:glassTint="#0CFFFFFF"
+                        app:refractionHeight="10dp"
+                        app:saturation="165">
 
-                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
-                        android:id="@+id/sliderImmersion"
+                        <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                            android:id="@+id/sliderOceanDepth"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+                    </com.example.liquidglass.LiquidGlassView>
+
+                    <!-- Slider 3 wrapped in real LiquidGlassView lens -->
+                    <com.example.liquidglass.LiquidGlassView
+                        android:id="@+id/glassSliderBass"
                         android:layout_width="match_parent"
-                        android:layout_height="44dp" />
+                        android:layout_height="46dp"
+                        android:layout_marginBottom="10dp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="12dp"
+                        app:blurAmount="0.032"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.26"
+                        app:glassMaterial="clear"
+                        app:glassTint="#0CFFFFFF"
+                        app:refractionHeight="10dp"
+                        app:saturation="165">
+
+                        <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                            android:id="@+id/sliderBass"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+                    </com.example.liquidglass.LiquidGlassView>
+
+                    <!-- Slider 4 wrapped in real LiquidGlassView lens -->
+                    <com.example.liquidglass.LiquidGlassView
+                        android:id="@+id/glassSliderImmersion"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="12dp"
+                        app:blurAmount="0.032"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.26"
+                        app:glassMaterial="clear"
+                        app:glassTint="#0CFFFFFF"
+                        app:refractionHeight="10dp"
+                        app:saturation="165">
+
+                        <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                            android:id="@+id/sliderImmersion"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+                    </com.example.liquidglass.LiquidGlassView>
                 </LinearLayout>
             </com.example.liquidglass.LiquidGlassView>
 
-            <!-- Slowed + Reverb (0.25x - 5.00x) Studio Card -->
+            <!-- 4. Slowed + Reverb Studio & Auto-Scanned Phone Songs -->
             <com.example.liquidglass.LiquidGlassView
                 android:id="@+id/cardSlowedReverb"
                 android:layout_width="match_parent"
@@ -208,13 +488,14 @@
                 app:adaptiveTint="false"
                 app:backdropSourceId="@id/liquidBackdrop"
                 app:bevelWidth="20dp"
-                app:blurAmount="0.16"
+                app:blurAmount="0.048"
                 app:cornerRadius="28dp"
-                app:dispersionStrength="0.24"
-                app:edgeSoftness="2dp"
-                app:glassMaterial="regular"
-                app:glassTint="#1A5A3BFF"
-                app:refractionHeight="12dp"
+                app:dispersionStrength="0.28"
+                app:edgeSoftness="1.5dp"
+                app:glassMaterial="clear"
+                app:glassTint="#185A3BFF"
+                app:refractionHeight="18dp"
+                app:saturation="165"
                 app:sensorHighlight="true">
 
                 <LinearLayout
@@ -228,7 +509,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Slowed + Reverb Studio (0.25x – 5.0x)"
+                        android:text="Slowed + Reverb &amp; Phone Library"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -243,17 +524,87 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
 
-                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
-                        android:id="@+id/sliderSpeed"
+                    <!-- Auto-detected device tracks list -->
+                    <com.example.liquidglass.LiquidGlassButton
+                        android:id="@+id/btnScanSongs"
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginBottom="10dp" />
+                        android:layout_height="42dp"
+                        android:layout_marginBottom="10dp"
+                        android:text="قراءة أغاني الموبايل تلقائياً (1-Tap)"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12.5sp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="12dp"
+                        app:blurAmount="0.04"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.26"
+                        app:glassMaterial="clear"
+                        app:glassTint="#4400B8D4"
+                        app:refractionHeight="9dp" />
 
-                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
-                        android:id="@+id/sliderReverb"
+                    <HorizontalScrollView
+                        android:id="@+id/scrollLocalSongs"
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginBottom="10dp" />
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:scrollbars="none">
+
+                        <com.example.liquidglass.LiquidGlassChipGroup
+                            android:id="@+id/chipGroupLocalSongs"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:backdropSourceId="@id/liquidBackdrop"
+                            app:glassChipSpacingHorizontal="8dp"
+                            app:glassSingleLine="true"
+                            app:glassSingleSelection="true" />
+                    </HorizontalScrollView>
+
+                    <com.example.liquidglass.LiquidGlassView
+                        android:id="@+id/glassSliderSpeed"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginBottom="10dp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="12dp"
+                        app:blurAmount="0.032"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.26"
+                        app:glassMaterial="clear"
+                        app:glassTint="#0CFFFFFF"
+                        app:refractionHeight="10dp"
+                        app:saturation="165">
+
+                        <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                            android:id="@+id/sliderSpeed"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+                    </com.example.liquidglass.LiquidGlassView>
+
+                    <com.example.liquidglass.LiquidGlassView
+                        android:id="@+id/glassSliderReverb"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginBottom="10dp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="12dp"
+                        app:blurAmount="0.032"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.26"
+                        app:glassMaterial="clear"
+                        app:glassTint="#0CFFFFFF"
+                        app:refractionHeight="10dp"
+                        app:saturation="165">
+
+                        <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                            android:id="@+id/sliderReverb"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+                    </com.example.liquidglass.LiquidGlassView>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/switchSlowedPitch"
@@ -284,30 +635,30 @@
                             app:adaptiveTint="false"
                             app:backdropSourceId="@id/liquidBackdrop"
                             app:bevelWidth="12dp"
-                            app:blurAmount="0.12"
+                            app:blurAmount="0.04"
                             app:cornerRadius="999dp"
-                            app:dispersionStrength="0.24"
+                            app:dispersionStrength="0.26"
                             app:glassMaterial="clear"
                             app:glassTint="#556D4AFF"
-                            app:refractionHeight="8dp" />
+                            app:refractionHeight="9dp" />
 
                         <com.example.liquidglass.LiquidGlassButton
                             android:id="@+id/btnPickTrack"
                             android:layout_width="wrap_content"
                             android:layout_height="44dp"
                             android:layout_marginEnd="8dp"
-                            android:text="Pick Song"
+                            android:text="Browse"
                             android:textColor="#9AF4FF"
                             android:textSize="13sp"
                             app:adaptiveTint="false"
                             app:backdropSourceId="@id/liquidBackdrop"
                             app:bevelWidth="12dp"
-                            app:blurAmount="0.12"
+                            app:blurAmount="0.04"
                             app:cornerRadius="999dp"
-                            app:dispersionStrength="0.24"
+                            app:dispersionStrength="0.26"
                             app:glassMaterial="clear"
                             app:glassTint="#3000E5FF"
-                            app:refractionHeight="8dp" />
+                            app:refractionHeight="9dp" />
 
                         <com.example.liquidglass.LiquidGlassButton
                             android:id="@+id/btnResetSpeed"
@@ -319,25 +670,17 @@
                             app:adaptiveTint="false"
                             app:backdropSourceId="@id/liquidBackdrop"
                             app:bevelWidth="12dp"
-                            app:blurAmount="0.12"
+                            app:blurAmount="0.04"
                             app:cornerRadius="999dp"
-                            app:dispersionStrength="0.24"
+                            app:dispersionStrength="0.26"
                             app:glassMaterial="clear"
                             app:glassTint="#26FFFFFF"
-                            app:refractionHeight="8dp" />
+                            app:refractionHeight="9dp" />
                     </LinearLayout>
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:text="ملاحظة: سرعة 0.25x–5.0x والـ Reverb شغالين مع أي أغنية تفتحها هنا (Pick Song أو Open With من الملفات/تيليجرام)؛ برامج زي Spotify سرعتها مقفولة من جواها بأندرويد."
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp" />
                 </LinearLayout>
             </com.example.liquidglass.LiquidGlassView>
 
-            <!-- Acoustic Modes Glass Card -->
+            <!-- 5. Acoustic Modes Glass Card -->
             <com.example.liquidglass.LiquidGlassView
                 android:id="@+id/cardPresets"
                 android:layout_width="match_parent"
@@ -346,13 +689,14 @@
                 app:adaptiveTint="false"
                 app:backdropSourceId="@id/liquidBackdrop"
                 app:bevelWidth="20dp"
-                app:blurAmount="0.16"
+                app:blurAmount="0.048"
                 app:cornerRadius="28dp"
-                app:dispersionStrength="0.22"
-                app:edgeSoftness="2dp"
-                app:glassMaterial="regular"
-                app:glassTint="#18FFFFFF"
-                app:refractionHeight="12dp"
+                app:dispersionStrength="0.28"
+                app:edgeSoftness="1.5dp"
+                app:glassMaterial="clear"
+                app:glassTint="#14FFFFFF"
+                app:refractionHeight="18dp"
+                app:saturation="165"
                 app:sensorHighlight="true">
 
                 <LinearLayout
@@ -398,8 +742,12 @@
                             android:checkable="true"
                             android:text="Ocean Depth — بحر"
                             android:textColor="#FFFFFF"
+                            app:blurAmount="0.04"
                             app:cornerRadius="999dp"
-                            app:glassCheckedTint="#7700B8D4" />
+                            app:dispersionStrength="0.26"
+                            app:glassCheckedTint="#7700B8D4"
+                            app:glassMaterial="clear"
+                            app:refractionHeight="9dp" />
 
                         <com.example.liquidglass.LiquidGlassChip
                             android:id="@+id/chipSlowedReverb"
@@ -408,8 +756,12 @@
                             android:checkable="true"
                             android:text="Slowed + Reverb"
                             android:textColor="#FFFFFF"
+                            app:blurAmount="0.04"
                             app:cornerRadius="999dp"
-                            app:glassCheckedTint="#776D4AFF" />
+                            app:dispersionStrength="0.26"
+                            app:glassCheckedTint="#776D4AFF"
+                            app:glassMaterial="clear"
+                            app:refractionHeight="9dp" />
 
                         <com.example.liquidglass.LiquidGlassChip
                             android:id="@+id/chipHandPress"
@@ -418,8 +770,12 @@
                             android:checkable="true"
                             android:text="Hand-Press Seal"
                             android:textColor="#FFFFFF"
+                            app:blurAmount="0.04"
                             app:cornerRadius="999dp"
-                            app:glassCheckedTint="#77FF4D8D" />
+                            app:dispersionStrength="0.26"
+                            app:glassCheckedTint="#77FF4D8D"
+                            app:glassMaterial="clear"
+                            app:refractionHeight="9dp" />
 
                         <com.example.liquidglass.LiquidGlassChip
                             android:id="@+id/chipSubtleWeight"
@@ -428,8 +784,12 @@
                             android:checkable="true"
                             android:text="Invisible Sub Weight"
                             android:textColor="#FFFFFF"
+                            app:blurAmount="0.04"
                             app:cornerRadius="999dp"
-                            app:glassCheckedTint="#660A84FF" />
+                            app:dispersionStrength="0.26"
+                            app:glassCheckedTint="#660A84FF"
+                            app:glassMaterial="clear"
+                            app:refractionHeight="9dp" />
 
                         <com.example.liquidglass.LiquidGlassChip
                             android:id="@+id/chipCleanLoud"
@@ -438,8 +798,12 @@
                             android:checkable="true"
                             android:text="1000% Max Clean"
                             android:textColor="#FFFFFF"
+                            app:blurAmount="0.04"
                             app:cornerRadius="999dp"
-                            app:glassCheckedTint="#77FF6D00" />
+                            app:dispersionStrength="0.26"
+                            app:glassCheckedTint="#77FF6D00"
+                            app:glassMaterial="clear"
+                            app:refractionHeight="9dp" />
 
                         <com.example.liquidglass.LiquidGlassChip
                             android:id="@+id/chipCustom"
@@ -448,13 +812,17 @@
                             android:checkable="true"
                             android:text="Custom EQ"
                             android:textColor="#FFFFFF"
+                            app:blurAmount="0.04"
                             app:cornerRadius="999dp"
-                            app:glassCheckedTint="#660A84FF" />
+                            app:dispersionStrength="0.26"
+                            app:glassCheckedTint="#660A84FF"
+                            app:glassMaterial="clear"
+                            app:refractionHeight="9dp" />
                     </com.example.liquidglass.LiquidGlassChipGroup>
                 </LinearLayout>
             </com.example.liquidglass.LiquidGlassView>
 
-            <!-- Custom 5-Zone Warm EQ Pills -->
+            <!-- 6. Custom 5-Zone Warm EQ Pills (Each inside its own LiquidGlass lens) -->
             <com.example.liquidglass.LiquidGlassView
                 android:id="@+id/cardEq"
                 android:layout_width="match_parent"
@@ -463,13 +831,14 @@
                 app:adaptiveTint="false"
                 app:backdropSourceId="@id/liquidBackdrop"
                 app:bevelWidth="20dp"
-                app:blurAmount="0.16"
+                app:blurAmount="0.048"
                 app:cornerRadius="28dp"
-                app:dispersionStrength="0.22"
-                app:edgeSoftness="2dp"
-                app:glassMaterial="regular"
-                app:glassTint="#16FFFFFF"
-                app:refractionHeight="12dp"
+                app:dispersionStrength="0.28"
+                app:edgeSoftness="1.5dp"
+                app:glassMaterial="clear"
+                app:glassTint="#14FFFFFF"
+                app:refractionHeight="18dp"
+                app:saturation="165"
                 app:sensorHighlight="true">
 
                 <LinearLayout
@@ -495,38 +864,268 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
 
-                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
-                        android:id="@+id/sliderEqSub"
+                    <com.example.liquidglass.LiquidGlassView
+                        android:id="@+id/glassEq1"
                         android:layout_width="match_parent"
-                        android:layout_height="36dp"
-                        android:layout_marginBottom="8dp" />
+                        android:layout_height="38dp"
+                        android:layout_marginBottom="8dp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="10dp"
+                        app:blurAmount="0.032"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.22"
+                        app:glassMaterial="clear"
+                        app:glassTint="#0CFFFFFF"
+                        app:refractionHeight="8dp">
 
-                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
-                        android:id="@+id/sliderEqPunch"
-                        android:layout_width="match_parent"
-                        android:layout_height="36dp"
-                        android:layout_marginBottom="8dp" />
+                        <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                            android:id="@+id/sliderEqSub"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+                    </com.example.liquidglass.LiquidGlassView>
 
-                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
-                        android:id="@+id/sliderEqWarmth"
+                    <com.example.liquidglass.LiquidGlassView
+                        android:id="@+id/glassEq2"
                         android:layout_width="match_parent"
-                        android:layout_height="36dp"
-                        android:layout_marginBottom="8dp" />
+                        android:layout_height="38dp"
+                        android:layout_marginBottom="8dp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="10dp"
+                        app:blurAmount="0.032"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.22"
+                        app:glassMaterial="clear"
+                        app:glassTint="#0CFFFFFF"
+                        app:refractionHeight="8dp">
 
-                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
-                        android:id="@+id/sliderEqVocals"
-                        android:layout_width="match_parent"
-                        android:layout_height="36dp"
-                        android:layout_marginBottom="8dp" />
+                        <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                            android:id="@+id/sliderEqPunch"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+                    </com.example.liquidglass.LiquidGlassView>
 
-                    <com.ahmed.qcysealbooster.ui.LiquidPillSlider
-                        android:id="@+id/sliderEqAir"
+                    <com.example.liquidglass.LiquidGlassView
+                        android:id="@+id/glassEq3"
                         android:layout_width="match_parent"
-                        android:layout_height="36dp" />
+                        android:layout_height="38dp"
+                        android:layout_marginBottom="8dp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="10dp"
+                        app:blurAmount="0.032"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.22"
+                        app:glassMaterial="clear"
+                        app:glassTint="#0CFFFFFF"
+                        app:refractionHeight="8dp">
+
+                        <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                            android:id="@+id/sliderEqWarmth"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+                    </com.example.liquidglass.LiquidGlassView>
+
+                    <com.example.liquidglass.LiquidGlassView
+                        android:id="@+id/glassEq4"
+                        android:layout_width="match_parent"
+                        android:layout_height="38dp"
+                        android:layout_marginBottom="8dp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="10dp"
+                        app:blurAmount="0.032"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.22"
+                        app:glassMaterial="clear"
+                        app:glassTint="#0CFFFFFF"
+                        app:refractionHeight="8dp">
+
+                        <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                            android:id="@+id/sliderEqVocals"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+                    </com.example.liquidglass.LiquidGlassView>
+
+                    <com.example.liquidglass.LiquidGlassView
+                        android:id="@+id/glassEq5"
+                        android:layout_width="match_parent"
+                        android:layout_height="38dp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="10dp"
+                        app:blurAmount="0.032"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.22"
+                        app:glassMaterial="clear"
+                        app:glassTint="#0CFFFFFF"
+                        app:refractionHeight="8dp">
+
+                        <com.ahmed.qcysealbooster.ui.LiquidPillSlider
+                            android:id="@+id/sliderEqAir"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+                    </com.example.liquidglass.LiquidGlassView>
                 </LinearLayout>
             </com.example.liquidglass.LiquidGlassView>
 
-            <!-- Engine Controls & Diagnostics -->
+            <!-- 7. Separated Liquid Glass Option Rows (Every option is its own glass panel!) -->
+            <com.example.liquidglass.LiquidGlassListGroup
+                android:id="@+id/optionsGlassGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                app:backdropSourceId="@id/liquidBackdrop"
+                app:cornerRadius="22dp"
+                app:glassItemSpacing="8dp"
+                app:glassListStyle="separated">
+
+                <com.example.liquidglass.LiquidGlassListItem
+                    android:id="@+id/optAmoled"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:adaptiveTint="false"
+                    app:blurAmount="0.045"
+                    app:dispersionStrength="0.24"
+                    app:glassMaterial="clear"
+                    app:glassTint="#16FFFFFF"
+                    app:refractionHeight="12dp"
+                    app:sensorHighlight="true">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="10dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="AMOLED Pure Black Mode (شاشات الأوليد)"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchAmoled"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checked="true" />
+                    </LinearLayout>
+                </com.example.liquidglass.LiquidGlassListItem>
+
+                <com.example.liquidglass.LiquidGlassListItem
+                    android:id="@+id/optLimiter"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:adaptiveTint="false"
+                    app:blurAmount="0.045"
+                    app:dispersionStrength="0.24"
+                    app:glassMaterial="clear"
+                    app:glassTint="#16FFFFFF"
+                    app:refractionHeight="12dp"
+                    app:sensorHighlight="true">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="10dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Soft Cushion Limiter (حماية ضد الزنة)"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchLimiter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checked="true" />
+                    </LinearLayout>
+                </com.example.liquidglass.LiquidGlassListItem>
+
+                <com.example.liquidglass.LiquidGlassListItem
+                    android:id="@+id/optOverdrive"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:adaptiveTint="false"
+                    app:blurAmount="0.045"
+                    app:dispersionStrength="0.24"
+                    app:glassMaterial="clear"
+                    app:glassTint="#16FFFFFF"
+                    app:refractionHeight="12dp"
+                    app:sensorHighlight="true">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="10dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Raw Overdrive (اختياري - زيادة حادة)"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchOverdrive"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+                </com.example.liquidglass.LiquidGlassListItem>
+
+                <com.example.liquidglass.LiquidGlassListItem
+                    android:id="@+id/optGlobalMix"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:adaptiveTint="false"
+                    app:blurAmount="0.045"
+                    app:dispersionStrength="0.24"
+                    app:glassMaterial="clear"
+                    app:glassTint="#16FFFFFF"
+                    app:refractionHeight="12dp"
+                    app:sensorHighlight="true">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="10dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Global System Mix (Session 0 + Apps)"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchGlobalMix"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checked="true" />
+                    </LinearLayout>
+                </com.example.liquidglass.LiquidGlassListItem>
+            </com.example.liquidglass.LiquidGlassListGroup>
+
+            <!-- 8. Diagnostics & QCY Shortcuts Glass Card -->
             <com.example.liquidglass.LiquidGlassView
                 android:id="@+id/cardEngine"
                 android:layout_width="match_parent"
@@ -534,13 +1133,14 @@
                 app:adaptiveTint="false"
                 app:backdropSourceId="@id/liquidBackdrop"
                 app:bevelWidth="20dp"
-                app:blurAmount="0.16"
+                app:blurAmount="0.048"
                 app:cornerRadius="28dp"
-                app:dispersionStrength="0.22"
-                app:edgeSoftness="2dp"
-                app:glassMaterial="regular"
-                app:glassTint="#16FFFFFF"
-                app:refractionHeight="12dp"
+                app:dispersionStrength="0.28"
+                app:edgeSoftness="1.5dp"
+                app:glassMaterial="clear"
+                app:glassTint="#14FFFFFF"
+                app:refractionHeight="18dp"
+                app:saturation="165"
                 app:sensorHighlight="true">
 
                 <LinearLayout
@@ -555,52 +1155,16 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="8dp"
-                        android:text="AMOLED, Engine &amp; QCY Setup"
+                        android:text="Live Audio Diagnostics &amp; QCY Tools"
                         android:textColor="@color/text_primary"
-                        android:textSize="16sp"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
-
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/switchAmoled"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:checked="true"
-                        android:text="AMOLED Pure Black Mode (شاشات الأوليد)"
-                        android:textColor="@color/text_primary"
-                        android:textSize="13sp" />
-
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/switchLimiter"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:checked="true"
-                        android:text="Soft Cushion Limiter (حماية ضد الزنة)"
-                        android:textColor="@color/text_primary"
-                        android:textSize="13sp" />
-
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/switchOverdrive"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Raw Overdrive (اختياري - زيادة حادة)"
-                        android:textColor="@color/text_primary"
-                        android:textSize="13sp" />
-
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/switchGlobalMix"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:checked="true"
-                        android:text="Global System Mix (Session 0 + Apps)"
-                        android:textColor="@color/text_primary"
-                        android:textSize="13sp" />
 
                     <TextView
                         android:id="@+id/tvDiagnostics"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:background="#40000000"
+                        android:background="#44000000"
                         android:fontFamily="monospace"
                         android:padding="10dp"
                         android:text="Waiting for audio session..."
@@ -627,11 +1191,12 @@
                             app:adaptiveTint="false"
                             app:backdropSourceId="@id/liquidBackdrop"
                             app:bevelWidth="10dp"
-                            app:blurAmount="0.12"
+                            app:blurAmount="0.04"
                             app:cornerRadius="999dp"
+                            app:dispersionStrength="0.24"
                             app:glassMaterial="clear"
                             app:glassTint="#24FFFFFF"
-                            app:refractionHeight="7dp" />
+                            app:refractionHeight="8dp" />
 
                         <com.example.liquidglass.LiquidGlassButton
                             android:id="@+id/btnDevOptions"
@@ -645,11 +1210,12 @@
                             app:adaptiveTint="false"
                             app:backdropSourceId="@id/liquidBackdrop"
                             app:bevelWidth="10dp"
-                            app:blurAmount="0.12"
+                            app:blurAmount="0.04"
                             app:cornerRadius="999dp"
+                            app:dispersionStrength="0.24"
                             app:glassMaterial="clear"
                             app:glassTint="#24FFFFFF"
-                            app:refractionHeight="7dp" />
+                            app:refractionHeight="8dp" />
 
                         <com.example.liquidglass.LiquidGlassButton
                             android:id="@+id/btnSoundSettings"
@@ -662,11 +1228,12 @@
                             app:adaptiveTint="false"
                             app:backdropSourceId="@id/liquidBackdrop"
                             app:bevelWidth="10dp"
-                            app:blurAmount="0.12"
+                            app:blurAmount="0.04"
                             app:cornerRadius="999dp"
+                            app:dispersionStrength="0.24"
                             app:glassMaterial="clear"
                             app:glassTint="#24FFFFFF"
-                            app:refractionHeight="7dp" />
+                            app:refractionHeight="8dp" />
                     </LinearLayout>
                 </LinearLayout>
             </com.example.liquidglass.LiquidGlassView>

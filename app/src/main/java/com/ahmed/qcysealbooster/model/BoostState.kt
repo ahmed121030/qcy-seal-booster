@@ -1,7 +1,10 @@
 package com.ahmed.qcysealbooster.model
 
+import android.graphics.Bitmap
+import android.net.Uri
+
 /**
- * Full configuration and live runtime state shared between BoostForegroundService and MainActivity.
+ * Full configuration and live runtime state shared between services and MainActivity.
  */
 data class BoostSettings(
     val masterEnabled: Boolean = false,
@@ -12,7 +15,7 @@ data class BoostSettings(
     val playbackSpeed: Float = 1.0f,      // 0.25..5.0 (in-app player & audio test)
     val reverbPercent: Int = 0,           // 0..100 (in-app EnvironmentalReverb send)
     val linkSlowedPitch: Boolean = true,  // shifts pitch naturally with speed for Slowed + Reverb
-    val amoledMode: Boolean = true,       // Pure #000000 OLED background + smoked sapphire glass
+    val amoledMode: Boolean = true,       // Pure #000000 OLED canvas + high-contrast glass refractions
     val preset: BoostPreset = BoostPreset.OCEAN_IMMERSION,
     val limiterEnabled: Boolean = true,
     val rawOverdriveEnabled: Boolean = false,
@@ -83,6 +86,24 @@ data class ActiveSessionStatus(
     val active: Boolean
 )
 
+data class BackgroundNowPlaying(
+    val notificationAccessGranted: Boolean = false,
+    val packageName: String = "",
+    val appLabel: String = "",
+    val title: String = "",
+    val artist: String = "",
+    val isPlaying: Boolean = false,
+    val albumArt: Bitmap? = null
+)
+
+data class LocalAudioTrack(
+    val id: Long,
+    val uri: Uri,
+    val title: String,
+    val artist: String,
+    val durationMs: Long
+)
+
 data class BoostRuntimeStatus(
     val serviceRunning: Boolean = false,
     val connectedOutputName: String = "Checking audio output...",
@@ -92,5 +113,8 @@ data class BoostRuntimeStatus(
     val testAudioPlaying: Boolean = false,
     val testAudioSourceLabel: String = "Built-in Deep Ocean Groove",
     val activeSpeedLabel: String = "1.00x",
-    val reverbStatusLabel: String = "Ready"
+    val reverbStatusLabel: String = "Ready",
+    val backgroundNowPlaying: BackgroundNowPlaying = BackgroundNowPlaying(),
+    val localTracks: List<LocalAudioTrack> = emptyList(),
+    val audioLibraryGranted: Boolean = false
 )

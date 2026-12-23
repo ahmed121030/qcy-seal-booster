@@ -235,7 +235,8 @@ class LiquidPillSlider @JvmOverloads constructor(
         canvas.save()
         canvas.clipPath(clipPath)
 
-        trackPaint.color = Color.argb((36 + (dragEnergy * 18)).toInt(), 255, 255, 255)
+        // Transparent frosted glass base (when nested inside a real LiquidGlassView lens).
+        trackPaint.color = Color.argb((14 + (dragEnergy * 18)).toInt(), 255, 255, 255)
         canvas.drawRect(trackRect, trackPaint)
 
         val span = (valueTo - valueFrom).coerceAtLeast(0.001f)
