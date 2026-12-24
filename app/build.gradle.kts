@@ -11,8 +11,8 @@ android {
         applicationId = "com.ahmed.qcysealbooster"
         minSdk = 28
         targetSdk = 35
-        versionCode = 7
-        versionName = "5.0.0"
+        versionCode = 8
+        versionName = "5.2.0"
     }
 
     buildTypes {

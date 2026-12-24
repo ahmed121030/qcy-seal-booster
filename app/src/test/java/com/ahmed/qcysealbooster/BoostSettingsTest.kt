@@ -5,6 +5,7 @@ import com.ahmed.qcysealbooster.audio.StereoReverbDsp
 import com.ahmed.qcysealbooster.model.BoostPreset
 import com.ahmed.qcysealbooster.model.BoostSettings
 import com.ahmed.qcysealbooster.model.PlaylistRepeatMode
+import com.ahmed.qcysealbooster.ui.ParallelGlassCoordinator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -105,5 +106,16 @@ class BoostSettingsTest {
         assertEquals(PlaylistRepeatMode.OFF, PlaylistRepeatMode.ONE.next())
         assertEquals(PlaylistRepeatMode.ALL, PlaylistRepeatMode.OFF.next())
         assertEquals("tamally maak", LocalMusicScanner.normalize("Tamally Maak (Official Audio) [HD]"))
+    }
+
+    @Test
+    fun `parallel glass coordinator distributes indexed range cleanly across cpu pool`() {
+        val results = IntArray(40)
+        ParallelGlassCoordinator.parallelRange(results.size) { idx ->
+            results[idx] = (idx * 3) + 7
+        }
+        for (i in results.indices) {
+            assertEquals((i * 3) + 7, results[i])
+        }
     }
 }

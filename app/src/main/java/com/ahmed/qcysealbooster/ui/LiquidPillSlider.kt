@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
@@ -62,12 +63,20 @@ class LiquidPillSlider @JvmOverloads constructor(
                 if (value) {
                     visualValue = this.value
                     ticker.cancel()
-                } else if (isAttachedToWindow && !ticker.isStarted) {
+                } else if (isAttachedToWindow && !windowPaused && !ticker.isStarted) {
                     ticker.start()
                 }
                 invalidate()
             }
         }
+    var isViewportVisible: Boolean = true
+        set(value) {
+            if (field != value) {
+                field = value
+                if (value) invalidate()
+            }
+        }
+    private var windowPaused: Boolean = false
 
     var value: Float = 50f
         set(v) {
@@ -95,6 +104,19 @@ class LiquidPillSlider @JvmOverloads constructor(
     private val fillRect = RectF()
     private val clipPath = Path()
     private val wavePath = Path()
+    private val fillMatrix = Matrix()
+    private val lensMatrix = Matrix()
+    private var cachedFillShader: LinearGradient? = null
+    private var cachedStartColor = 0
+    private var cachedEndColor = 0
+    private val cachedLensShader = RadialGradient(
+        0f, 0f, 1f,
+        intArrayOf(Color.argb(145, 255, 255, 255), Color.argb(50, 180, 240, 255), Color.TRANSPARENT),
+        floatArrayOf(0f, 0.45f, 1f),
+        Shader.TileMode.CLAMP
+    )
+    private var cachedGlossShader: LinearGradient? = null
+    private var cachedGlossH = -1f
 
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(38, 255, 255, 255)
@@ -132,12 +154,22 @@ class LiquidPillSlider @JvmOverloads constructor(
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
+            if (lowPowerMode || windowPaused || !isViewportVisible) return@addUpdateListener
             animTime = it.currentPlayTime / 1000f
             visualValue += (value - visualValue) * 0.28f
             val targetEnergy = if (isDragging) 1f else 0f
             dragEnergy += (targetEnergy - dragEnergy) * 0.18f
             waveAgitation *= 0.92f
             invalidate()
+        }
+    }
+
+    fun setWindowPaused(paused: Boolean) {
+        windowPaused = paused
+        if (paused) {
+            ticker.cancel()
+        } else if (!lowPowerMode && isAttachedToWindow && !ticker.isStarted) {
+            ticker.start()
         }
     }
 
@@ -262,12 +294,19 @@ class LiquidPillSlider @JvmOverloads constructor(
 
         if (fillRight > 0f) {
             fillRect.set(0f, 0f, fillRight, h)
-            fillPaint.shader = LinearGradient(
-                0f, 0f, fillRight, 0f,
-                accentStartColor,
-                accentEndColor,
-                Shader.TileMode.CLAMP
-            )
+            if (cachedFillShader == null || cachedStartColor != accentStartColor || cachedEndColor != accentEndColor) {
+                cachedStartColor = accentStartColor
+                cachedEndColor = accentEndColor
+                cachedFillShader = LinearGradient(
+                    0f, 0f, 1f, 0f,
+                    accentStartColor,
+                    accentEndColor,
+                    Shader.TileMode.CLAMP
+                )
+            }
+            fillMatrix.setScale(fillRight.coerceAtLeast(1f), 1f)
+            cachedFillShader?.setLocalMatrix(fillMatrix)
+            fillPaint.shader = cachedFillShader
             fillPaint.alpha = (188 + (dragEnergy * 48)).toInt().coerceAtMost(245)
             canvas.drawRoundRect(fillRect, radius, radius, fillPaint)
 
@@ -290,25 +329,25 @@ class LiquidPillSlider @JvmOverloads constructor(
         if (dragEnergy > 0.03f) {
             val tipX = fillRight.coerceIn(h * 0.5f, w - h * 0.4f)
             val lensRadius = h * (0.55f + 0.25f * dragEnergy)
-            lensPaint.shader = RadialGradient(
-                tipX, h * 0.5f, lensRadius,
-                intArrayOf(
-                    Color.argb((120 * dragEnergy).toInt(), 255, 255, 255),
-                    Color.argb((40 * dragEnergy).toInt(), 180, 240, 255),
-                    Color.TRANSPARENT
-                ),
-                floatArrayOf(0f, 0.45f, 1f),
-                Shader.TileMode.CLAMP
-            )
+            lensMatrix.setScale(lensRadius, lensRadius)
+            lensMatrix.postTranslate(tipX, h * 0.5f)
+            cachedLensShader.setLocalMatrix(lensMatrix)
+            lensPaint.shader = cachedLensShader
+            lensPaint.alpha = (dragEnergy * 255).toInt().coerceIn(0, 255)
             canvas.drawCircle(tipX, h * 0.5f, lensRadius, lensPaint)
         }
 
-        glossPaint.shader = LinearGradient(
-            0f, 0f, 0f, h * 0.52f,
-            Color.argb((74 + dragEnergy * 30).toInt(), 255, 255, 255),
-            Color.TRANSPARENT,
-            Shader.TileMode.CLAMP
-        )
+        if (cachedGlossShader == null || cachedGlossH != h) {
+            cachedGlossH = h
+            cachedGlossShader = LinearGradient(
+                0f, 0f, 0f, h * 0.52f,
+                Color.argb(255, 255, 255, 255),
+                Color.TRANSPARENT,
+                Shader.TileMode.CLAMP
+            )
+        }
+        glossPaint.shader = cachedGlossShader
+        glossPaint.alpha = (74 + dragEnergy * 30).toInt().coerceIn(0, 255)
         canvas.drawRect(0f, 0f, w, h * 0.52f, glossPaint)
 
         canvas.restore()

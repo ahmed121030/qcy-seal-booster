@@ -14,6 +14,7 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
 import android.view.animation.LinearInterpolator
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
@@ -37,10 +38,15 @@ class BoostMeterView @JvmOverloads constructor(
     private var immersionPercent: Int = 65
     private var active: Boolean = false
     private var lowPowerMode: Boolean = false
+    private var windowPaused: Boolean = false
+    var isViewportVisible: Boolean = true
     private var timeSec: Float = 0f
 
     private val arcRect = RectF()
     private var cachedShaderRadius = -1f
+    private val tickCoordsBuffers = arrayOf(FloatArray(TICK_COUNT * 4), FloatArray(TICK_COUNT * 4))
+    private val frontTickIdx = AtomicInteger(0)
+    @Volatile private var ticksReady = false
 
     private val glassOrbPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val glassRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -96,11 +102,64 @@ class BoostMeterView @JvmOverloads constructor(
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
+            if (lowPowerMode || windowPaused || !isViewportVisible) return@addUpdateListener
             timeSec = it.currentPlayTime / 1000f
             animatedBoost += (targetBoostPercent - animatedBoost) * 0.22f
             if (active || abs(targetBoostPercent - animatedBoost) > 0.2f) {
+                dispatchSpectrumTickJob()
                 invalidate()
             }
+        }
+    }
+
+    fun setWindowPaused(paused: Boolean) {
+        windowPaused = paused
+        if (paused) {
+            ticker.cancel()
+        } else if (!lowPowerMode && isAttachedToWindow && !ticker.isStarted) {
+            ticker.start()
+        }
+    }
+
+    private fun dispatchSpectrumTickJob() {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f || lowPowerMode) return
+        val cx = w / 2f
+        val cy = height / 2f
+        val radius = (min(w, h) / 2f) - dp(24f)
+        if (radius <= 0f) return
+
+        val snapTime = timeSec
+        val snapActive = active
+        val boostFactor = ((animatedBoost - 100f) / 900f).coerceIn(0f, 1f)
+        val rStart = radius + dp(9f)
+        val d3 = dp(3f)
+        val d11 = dp(11f)
+
+        ParallelGlassCoordinator.workerPool.execute {
+            val writeSlot = frontTickIdx.get() xor 1
+            val out = tickCoordsBuffers[writeSlot]
+            ParallelGlassCoordinator.parallelRange(TICK_COUNT) { i ->
+                val angleDeg = -225f + (i.toFloat() / (TICK_COUNT - 1)) * 270f
+                val rad = Math.toRadians(angleDeg.toDouble())
+                val wave = if (snapActive) {
+                    0.35f + 0.65f * abs(sin(snapTime * 3.8f + i * 0.45f))
+                } else {
+                    0.2f
+                }
+                val barLen = d3 + wave * d11 * (0.35f + 0.65f * boostFactor)
+                val rEnd = rStart + barLen
+                val cosA = cos(rad).toFloat()
+                val sinA = sin(rad).toFloat()
+                val base = i * 4
+                out[base] = cx + cosA * rStart
+                out[base + 1] = cy + sinA * rStart
+                out[base + 2] = cx + cosA * rEnd
+                out[base + 3] = cy + sinA * rEnd
+            }
+            frontTickIdx.set(writeSlot)
+            ticksReady = true
         }
     }
 
@@ -187,33 +246,24 @@ class BoostMeterView @JvmOverloads constructor(
         }
 
         // Orbiting liquid spectrum ticks around the outer dial ring (100%..1000%).
-        val tickCount = 28
+        // Orbiting liquid spectrum ticks computed off Main Thread across parallel CPU cores.
         val boostFactor = ((animatedBoost - 100f) / 900f).coerceIn(0f, 1f)
         if (!lowPowerMode) {
-            for (i in 0 until tickCount) {
-                val angleDeg = -225f + (i.toFloat() / (tickCount - 1)) * 270f
-                val rad = Math.toRadians(angleDeg.toDouble())
-                val wave = if (active) {
-                    0.35f + 0.65f * abs(sin(timeSec * 3.8f + i * 0.45f))
-                } else {
-                    0.2f
+            if (!ticksReady) {
+                dispatchSpectrumTickJob()
+            } else {
+                val coords = tickCoordsBuffers[frontTickIdx.get()]
+                for (i in 0 until TICK_COUNT) {
+                    val lit = (i.toFloat() / (TICK_COUNT - 1)) <= boostFactor
+                    spectrumPaint.color = when {
+                        !active -> Color.argb(40, 180, 210, 240)
+                        lit && animatedBoost > 600f -> Color.argb(200, 255, 110, 165)
+                        lit -> Color.argb(190, 0, 229, 255)
+                        else -> Color.argb(48, 255, 255, 255)
+                    }
+                    val base = i * 4
+                    canvas.drawLine(coords[base], coords[base + 1], coords[base + 2], coords[base + 3], spectrumPaint)
                 }
-                val barLen = dp(3f) + wave * dp(11f) * (0.35f + 0.65f * boostFactor)
-                val rStart = radius + dp(9f)
-                val rEnd = rStart + barLen
-                val x1 = cx + cos(rad).toFloat() * rStart
-                val y1 = cy + sin(rad).toFloat() * rStart
-                val x2 = cx + cos(rad).toFloat() * rEnd
-                val y2 = cy + sin(rad).toFloat() * rEnd
-
-                val lit = (i.toFloat() / (tickCount - 1)) <= boostFactor
-                spectrumPaint.color = when {
-                    !active -> Color.argb(40, 180, 210, 240)
-                    lit && animatedBoost > 600f -> Color.argb(200, 255, 110, 165)
-                    lit -> Color.argb(190, 0, 229, 255)
-                    else -> Color.argb(48, 255, 255, 255)
-                }
-                canvas.drawLine(x1, y1, x2, y2, spectrumPaint)
             }
         }
 
@@ -254,4 +304,8 @@ class BoostMeterView @JvmOverloads constructor(
     private fun dp(v: Float): Float = v * resources.displayMetrics.density
     private fun sp(v: Float): Float =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
+
+    private companion object {
+        const val TICK_COUNT = 28
+    }
 }
