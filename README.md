@@ -1,12 +1,12 @@
-# QCY Seal Booster (v4.5)
+# QCY Seal Booster (v5.0)
 
-Android DSP Acoustic Seal, **Auto Background Song Detector**, **Ocean Depth Immersion**, **Slowed + Reverb Studio (`0.25x–5.0x`)**, **up to 1000% Clean Boost**, and **Full-App iOS 26 Liquid Glass (`QWEA0/Liquid-Glass-Android`)** on AMOLED Pure Black for **QCY H3 Lite** over-ear Bluetooth headphones.
+Android DSP Acoustic Seal, **Spotify-Style Local Playlists**, **Real Stereo Schroeder Slowed + Reverb (`0.25x–5.0x`)**, **Auto Background Song Detector**, **up to 1000% Clean Boost**, and **`v4.5` Full iOS 26 Liquid Glass (`QWEA0/Liquid-Glass-Android`) + Performance Toggle** on AMOLED Pure Black for **QCY H3 Lite** over-ear Bluetooth headphones.
 
 ## Versions & Releases
-- **v4.5.0 (Latest)**:
-  - **Auto Background Now-Playing Detector (`NotificationListenerService` + `MediaSessionManager`)**: Automatically detects the currently playing song, artist, app (`Spotify`, `YouTube Music`, `Samsung Music`, etc.), and live **Album Art** (blended right into the Liquid Glass stage!), plus remote Play/Pause/Prev/Next & 1-tap session hook sync.
-  - **Auto-Scanned Phone Music Library (`MediaStore`)**: Lists device songs automatically in Liquid Glass pills + smart-matches background songs for instant `Slowed + Reverb` playback.
-  - **Full-App Liquid Glass Saturation**: Every card, option row (`LiquidGlassListGroup` / `LiquidGlassListItem`), slider capsule (`LiquidGlassView` lens wrappers), preset chip, button, and toast (`LiquidGlassToast`) uses live SDF edge refraction & RGB chromatic dispersion (`blurAmount ~0.048`, `refractionHeight 16–20dp`, `dispersionStrength 0.28`).
+- **v5.0.0 (Latest)**:
+  - **Built Cleanly on `v4.5.0` Liquid Glass**: Preserves 100% of `v4.5.0`'s untouched `QWEA0` Liquid Glass shaders, optical cards, buttons, chips, and orb backdrop, plus adds a **Liquid Glass ON/OFF switch** (`switchLiquidGlass`) for weaker devices.
+  - **Spotify-Style Local Songs & Custom Playlist Builder**: Create and manage custom local playlists with persistent storage (`PlaylistStore`), search songs in real time, add/remove tracks, Shuffle, Loop (`All / 1 / Off`), Next/Prev transport, and seamless **Slowed + Reverb (`0.25x–5.0x` + Stereo Schroeder Reverb DSP)** across every track in your playlist.
+- **v4.5.0**: Auto background Now-Playing detector & full-app Liquid Glass (`QCY-Seal-Booster-v4.5.apk` preserved).
 - **v4.0.0**: Real `LiquidGlassView` + 1000% DSP + Slowed & Reverb (`QCY-Seal-Booster-v4.0.apk` preserved).
 - **v3.5.0**: AMOLED Pure Black + animated sliders up to 500% (`QCY-Seal-Booster-v3.5.apk` preserved).
 - **v3.0.0**: Ocean Depth underwater immersion DSP (`QCY-Seal-Booster-v3.0.apk` preserved).

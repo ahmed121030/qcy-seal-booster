@@ -479,6 +479,359 @@
                 </LinearLayout>
             </com.example.liquidglass.LiquidGlassView>
 
+            <!-- Spotify-Style Local Songs & Custom Playlists Hub (with live Slowed + Reverb DSP) -->
+            <com.example.liquidglass.LiquidGlassView
+                android:id="@+id/cardSpotifyPlaylist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                app:adaptiveTint="false"
+                app:backdropSourceId="@id/liquidBackdrop"
+                app:bevelWidth="20dp"
+                app:blurAmount="0.048"
+                app:cornerRadius="28dp"
+                app:dispersionStrength="0.28"
+                app:edgeSoftness="1.5dp"
+                app:glassMaterial="clear"
+                app:glassTint="#18122026"
+                app:refractionHeight="18dp"
+                app:saturation="165"
+                app:sensorHighlight="true">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <!-- Spotify Playlist Cover + Header Row -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvPlaylistCover"
+                            android:layout_width="56dp"
+                            android:layout_height="56dp"
+                            android:layout_marginEnd="12dp"
+                            android:background="@drawable/bg_spotify_cover"
+                            android:gravity="center"
+                            android:text="♫"
+                            android:textColor="#FFFFFF"
+                            android:textSize="26sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvPlaylistTitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="Local Songs Playlist"
+                                android:textColor="@color/text_primary"
+                                android:textSize="17sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvPlaylistMeta"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Spotify-Style • Slowed + Reverb Ready"
+                                android:textColor="#9AF4FF"
+                                android:textSize="11.5sp" />
+                        </LinearLayout>
+
+                        <com.example.liquidglass.LiquidGlassButton
+                            android:id="@+id/btnPlPlayAll"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:text="▶"
+                            android:textColor="#FFFFFF"
+                            android:textSize="16sp"
+                            app:adaptiveTint="false"
+                            app:backdropSourceId="@id/liquidBackdrop"
+                            app:bevelWidth="14dp"
+                            app:blurAmount="0.042"
+                            app:cornerRadius="999dp"
+                            app:dispersionStrength="0.26"
+                            app:glassMaterial="clear"
+                            app:glassTint="#771DB954"
+                            app:refractionHeight="10dp"
+                            app:sensorHighlight="true" />
+                    </LinearLayout>
+
+                    <!-- Playlist Action Bar: Shuffle / + New Playlist / Edit / Delete -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <com.example.liquidglass.LiquidGlassButton
+                            android:id="@+id/btnPlNew"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1.1"
+                            android:text="+ New Playlist"
+                            android:textColor="#FFFFFF"
+                            android:textSize="12sp"
+                            app:adaptiveTint="false"
+                            app:backdropSourceId="@id/liquidBackdrop"
+                            app:bevelWidth="11dp"
+                            app:blurAmount="0.04"
+                            app:cornerRadius="999dp"
+                            app:dispersionStrength="0.24"
+                            app:glassMaterial="clear"
+                            app:glassTint="#481DB954"
+                            app:refractionHeight="9dp" />
+
+                        <com.example.liquidglass.LiquidGlassButton
+                            android:id="@+id/btnPlShuffle"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:text="Shuffle: OFF"
+                            android:textColor="#FFFFFF"
+                            android:textSize="11.5sp"
+                            app:adaptiveTint="false"
+                            app:backdropSourceId="@id/liquidBackdrop"
+                            app:bevelWidth="11dp"
+                            app:blurAmount="0.04"
+                            app:cornerRadius="999dp"
+                            app:dispersionStrength="0.24"
+                            app:glassMaterial="clear"
+                            app:glassTint="#24FFFFFF"
+                            app:refractionHeight="9dp" />
+
+                        <com.example.liquidglass.LiquidGlassButton
+                            android:id="@+id/btnPlEdit"
+                            android:layout_width="wrap_content"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="6dp"
+                            android:text="Edit"
+                            android:textColor="#9AF4FF"
+                            android:textSize="11.5sp"
+                            android:visibility="gone"
+                            app:adaptiveTint="false"
+                            app:backdropSourceId="@id/liquidBackdrop"
+                            app:bevelWidth="11dp"
+                            app:blurAmount="0.04"
+                            app:cornerRadius="999dp"
+                            app:dispersionStrength="0.24"
+                            app:glassMaterial="clear"
+                            app:glassTint="#3000E5FF"
+                            app:refractionHeight="9dp" />
+
+                        <com.example.liquidglass.LiquidGlassButton
+                            android:id="@+id/btnPlDelete"
+                            android:layout_width="wrap_content"
+                            android:layout_height="38dp"
+                            android:text="Del"
+                            android:textColor="#FF9BB0"
+                            android:textSize="11.5sp"
+                            android:visibility="gone"
+                            app:adaptiveTint="false"
+                            app:backdropSourceId="@id/liquidBackdrop"
+                            app:bevelWidth="11dp"
+                            app:blurAmount="0.04"
+                            app:cornerRadius="999dp"
+                            app:dispersionStrength="0.24"
+                            app:glassMaterial="clear"
+                            app:glassTint="#40FF4D6D"
+                            app:refractionHeight="9dp" />
+                    </LinearLayout>
+
+                    <!-- Playlists Selector Strip -->
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:scrollbars="none">
+
+                        <com.example.liquidglass.LiquidGlassChipGroup
+                            android:id="@+id/chipGroupPlaylists"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:backdropSourceId="@id/liquidBackdrop"
+                            app:glassChipSpacingHorizontal="8dp"
+                            app:glassSingleLine="true"
+                            app:glassSingleSelection="true" />
+                    </HorizontalScrollView>
+
+                    <!-- Search Songs Filter -->
+                    <EditText
+                        android:id="@+id/etPlaylistSearch"
+                        android:layout_width="match_parent"
+                        android:layout_height="38dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_spotify_search"
+                        android:hint="Search local songs or artists..."
+                        android:imeOptions="actionDone"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:paddingHorizontal="14dp"
+                        android:textColor="#FFFFFF"
+                        android:textColorHint="#8E9AB8"
+                        android:textSize="12.5sp" />
+
+                    <!-- Spotify Mini Now-Playing Transport inside Playlist -->
+                    <LinearLayout
+                        android:id="@+id/layoutPlaylistNowBar"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_spotify_row_active"
+                        android:gravity="center_vertical"
+                        android:orientation="vertical"
+                        android:padding="10dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/tvPlNowTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="Playing Track"
+                            android:textColor="#1ED760"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvPlNowMeta"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="1dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="0.80x • Stereo Reverb 72%"
+                            android:textColor="#9AF4FF"
+                            android:textSize="11sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:clipChildren="false"
+                            android:clipToPadding="false"
+                            android:orientation="horizontal">
+
+                            <com.example.liquidglass.LiquidGlassButton
+                                android:id="@+id/btnPlPrev"
+                                android:layout_width="0dp"
+                                android:layout_height="36dp"
+                                android:layout_marginEnd="6dp"
+                                android:layout_weight="1"
+                                android:text="Prev"
+                                android:textColor="#FFFFFF"
+                                android:textSize="11.5sp"
+                                app:adaptiveTint="false"
+                                app:backdropSourceId="@id/liquidBackdrop"
+                                app:bevelWidth="10dp"
+                                app:blurAmount="0.038"
+                                app:cornerRadius="999dp"
+                                app:dispersionStrength="0.22"
+                                app:glassMaterial="clear"
+                                app:glassTint="#24FFFFFF"
+                                app:refractionHeight="8dp" />
+
+                            <com.example.liquidglass.LiquidGlassButton
+                                android:id="@+id/btnPlPlayPause"
+                                android:layout_width="0dp"
+                                android:layout_height="36dp"
+                                android:layout_marginEnd="6dp"
+                                android:layout_weight="1.2"
+                                android:text="Pause"
+                                android:textColor="#FFFFFF"
+                                android:textSize="11.5sp"
+                                app:adaptiveTint="false"
+                                app:backdropSourceId="@id/liquidBackdrop"
+                                app:bevelWidth="10dp"
+                                app:blurAmount="0.038"
+                                app:cornerRadius="999dp"
+                                app:dispersionStrength="0.22"
+                                app:glassMaterial="clear"
+                                app:glassTint="#551DB954"
+                                app:refractionHeight="8dp" />
+
+                            <com.example.liquidglass.LiquidGlassButton
+                                android:id="@+id/btnPlNext"
+                                android:layout_width="0dp"
+                                android:layout_height="36dp"
+                                android:layout_marginEnd="6dp"
+                                android:layout_weight="1"
+                                android:text="Next"
+                                android:textColor="#FFFFFF"
+                                android:textSize="11.5sp"
+                                app:adaptiveTint="false"
+                                app:backdropSourceId="@id/liquidBackdrop"
+                                app:bevelWidth="10dp"
+                                app:blurAmount="0.038"
+                                app:cornerRadius="999dp"
+                                app:dispersionStrength="0.22"
+                                app:glassMaterial="clear"
+                                app:glassTint="#24FFFFFF"
+                                app:refractionHeight="8dp" />
+
+                            <com.example.liquidglass.LiquidGlassButton
+                                android:id="@+id/btnPlRepeat"
+                                android:layout_width="wrap_content"
+                                android:layout_height="36dp"
+                                android:text="Loop: All"
+                                android:textColor="#9AF4FF"
+                                android:textSize="11sp"
+                                app:adaptiveTint="false"
+                                app:backdropSourceId="@id/liquidBackdrop"
+                                app:bevelWidth="10dp"
+                                app:blurAmount="0.038"
+                                app:cornerRadius="999dp"
+                                app:dispersionStrength="0.22"
+                                app:glassMaterial="clear"
+                                app:glassTint="#366D4AFF"
+                                app:refractionHeight="8dp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvPlaylistEmpty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:paddingVertical="18dp"
+                        android:text="اضغط Scan Songs لقراءة أغاني الموبايل وعمل قوائم تشغيل زي Spotify"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp"
+                        android:visibility="gone" />
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvPlaylistTracks"
+                        android:layout_width="match_parent"
+                        android:layout_height="265dp"
+                        android:layout_marginTop="8dp"
+                        android:clipToPadding="false"
+                        android:nestedScrollingEnabled="true"
+                        android:paddingBottom="4dp" />
+                </LinearLayout>
+            </com.example.liquidglass.LiquidGlassView>
+
             <!-- 4. Slowed + Reverb Studio & Auto-Scanned Phone Songs -->
             <com.example.liquidglass.LiquidGlassView
                 android:id="@+id/cardSlowedReverb"
@@ -980,6 +1333,42 @@
                 app:cornerRadius="22dp"
                 app:glassItemSpacing="8dp"
                 app:glassListStyle="separated">
+
+                <com.example.liquidglass.LiquidGlassListItem
+                    android:id="@+id/optLiquidGlass"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:adaptiveTint="false"
+                    app:blurAmount="0.045"
+                    app:dispersionStrength="0.24"
+                    app:glassMaterial="clear"
+                    app:glassTint="#16FFFFFF"
+                    app:refractionHeight="12dp"
+                    app:sensorHighlight="true">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="10dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="تأثيرات Liquid Glass (اقفلها للأجهزة الضعيفة)"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchLiquidGlass"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checked="true" />
+                    </LinearLayout>
+                </com.example.liquidglass.LiquidGlassListItem>
 
                 <com.example.liquidglass.LiquidGlassListItem
                     android:id="@+id/optAmoled"

@@ -31,6 +31,7 @@ class LiquidBackdropView @JvmOverloads constructor(
     private var timeSec: Float = 0f
     private var energyPulse: Float = 0.25f
     private var amoledFlag: Float = 1.0f
+    private var lowPowerMode: Boolean = false
     private var albumArtBitmap: Bitmap? = null
 
     private var agslShader: RuntimeShader? = null
@@ -70,13 +71,22 @@ class LiquidBackdropView @JvmOverloads constructor(
         }
     }
 
-    fun setVisualState(active: Boolean, energyPercent: Int, amoledMode: Boolean) {
+    fun setVisualState(active: Boolean, energyPercent: Int, amoledMode: Boolean, lowPower: Boolean = false) {
         energyPulse = if (active) {
             0.48f + (energyPercent.coerceIn(0, 100) / 100f) * 0.52f
         } else {
             0.26f
         }
         amoledFlag = if (amoledMode) 1.0f else 0.0f
+        if (lowPowerMode != lowPower) {
+            lowPowerMode = lowPower
+            if (lowPower) {
+                animator.cancel()
+            } else if (isAttachedToWindow && !animator.isStarted) {
+                animator.start()
+            }
+            invalidate()
+        }
     }
 
     fun setAlbumArt(bitmap: Bitmap?) {
@@ -88,7 +98,7 @@ class LiquidBackdropView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (!animator.isStarted) animator.start()
+        if (!lowPowerMode && !animator.isStarted) animator.start()
     }
 
     override fun onDetachedFromWindow() {
@@ -101,6 +111,15 @@ class LiquidBackdropView @JvmOverloads constructor(
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
+
+        if (lowPowerMode) {
+            canvas.drawColor(if (amoledFlag > 0.5f) Color.BLACK else Color.parseColor("#060913"))
+            val art = albumArtBitmap
+            if (art != null && !art.isRecycled) {
+                drawCenterCropArt(canvas, art, w.toInt(), h.toInt())
+            }
+            return
+        }
 
         val shader = agslShader
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shader != null) {

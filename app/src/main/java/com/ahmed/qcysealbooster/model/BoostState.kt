@@ -3,6 +3,28 @@ package com.ahmed.qcysealbooster.model
 import android.graphics.Bitmap
 import android.net.Uri
 
+enum class PlaylistRepeatMode {
+    ALL,
+    ONE,
+    OFF;
+
+    fun next(): PlaylistRepeatMode = when (this) {
+        ALL -> ONE
+        ONE -> OFF
+        OFF -> ALL
+    }
+}
+
+data class LocalPlaylist(
+    val id: String,
+    val name: String,
+    val trackIds: List<Long>
+) {
+    companion object {
+        const val ALL_SONGS_ID = "__all_local_songs__"
+    }
+}
+
 /**
  * Full configuration and live runtime state shared between services and MainActivity.
  */
@@ -12,9 +34,10 @@ data class BoostSettings(
     val bassSlamPercent: Int = 65,        // 0..100 (felt sub-weight)
     val oceanDepthPercent: Int = 75,      // 0..100 (underwater silk absorption + liquid body)
     val immersionPercent: Int = 65,       // 0..100 (binaural wrap-around stage)
-    val playbackSpeed: Float = 1.0f,      // 0.25..5.0 (in-app player & audio test)
-    val reverbPercent: Int = 0,           // 0..100 (in-app EnvironmentalReverb send)
+    val playbackSpeed: Float = 1.0f,      // 0.25..5.0 (in-app player & playlist playback)
+    val reverbPercent: Int = 0,           // 0..100 (Stereo Schroeder Ocean Reverb)
     val linkSlowedPitch: Boolean = true,  // shifts pitch naturally with speed for Slowed + Reverb
+    val liquidGlassEnabled: Boolean = true,// toggleable OFF for weaker devices
     val amoledMode: Boolean = true,       // Pure #000000 OLED canvas + high-contrast glass refractions
     val preset: BoostPreset = BoostPreset.OCEAN_IMMERSION,
     val limiterEnabled: Boolean = true,
@@ -116,5 +139,12 @@ data class BoostRuntimeStatus(
     val reverbStatusLabel: String = "Ready",
     val backgroundNowPlaying: BackgroundNowPlaying = BackgroundNowPlaying(),
     val localTracks: List<LocalAudioTrack> = emptyList(),
-    val audioLibraryGranted: Boolean = false
+    val audioLibraryGranted: Boolean = false,
+    val playlists: List<LocalPlaylist> = emptyList(),
+    val selectedPlaylistId: String = LocalPlaylist.ALL_SONGS_ID,
+    val playingTrackId: Long? = null,
+    val playingTrackTitle: String = "",
+    val playingTrackArtist: String = "",
+    val shuffleEnabled: Boolean = false,
+    val repeatMode: PlaylistRepeatMode = PlaylistRepeatMode.ALL
 )

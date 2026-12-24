@@ -21,6 +21,7 @@ class BoostPreferences(context: Context) {
             playbackSpeed = prefs.getFloat(KEY_PLAYBACK_SPEED, 1.0f).coerceIn(0.25f, 5.0f),
             reverbPercent = prefs.getInt(KEY_REVERB_PERCENT, 0).coerceIn(0, 100),
             linkSlowedPitch = prefs.getBoolean(KEY_LINK_PITCH, true),
+            liquidGlassEnabled = prefs.getBoolean(KEY_LIQUID_GLASS, true),
             amoledMode = prefs.getBoolean(KEY_AMOLED_MODE, true),
             preset = BoostPreset.fromId(prefs.getString(KEY_PRESET, BoostPreset.OCEAN_IMMERSION.id)),
             limiterEnabled = prefs.getBoolean(KEY_LIMITER, true),
@@ -44,6 +45,7 @@ class BoostPreferences(context: Context) {
             .putFloat(KEY_PLAYBACK_SPEED, settings.playbackSpeed)
             .putInt(KEY_REVERB_PERCENT, settings.reverbPercent)
             .putBoolean(KEY_LINK_PITCH, settings.linkSlowedPitch)
+            .putBoolean(KEY_LIQUID_GLASS, settings.liquidGlassEnabled)
             .putBoolean(KEY_AMOLED_MODE, settings.amoledMode)
             .putString(KEY_PRESET, settings.preset.id)
             .putBoolean(KEY_LIMITER, settings.limiterEnabled)
@@ -67,6 +69,7 @@ class BoostPreferences(context: Context) {
         const val KEY_PLAYBACK_SPEED = "playback_speed"
         const val KEY_REVERB_PERCENT = "reverb_percent"
         const val KEY_LINK_PITCH = "link_pitch"
+        const val KEY_LIQUID_GLASS = "liquid_glass_enabled"
         const val KEY_AMOLED_MODE = "amoled_mode"
         const val KEY_PRESET = "preset"
         const val KEY_LIMITER = "limiter"

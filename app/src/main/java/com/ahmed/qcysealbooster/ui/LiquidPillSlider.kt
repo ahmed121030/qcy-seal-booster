@@ -55,6 +55,19 @@ class LiquidPillSlider @JvmOverloads constructor(
     var accentStartColor: Int = Color.parseColor("#00E5FF")
     var accentEndColor: Int = Color.parseColor("#5B7CFF")
     var effectStyle: SliderEffectStyle = SliderEffectStyle.EQ_SHIMMER
+    var lowPowerMode: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                if (value) {
+                    visualValue = this.value
+                    ticker.cancel()
+                } else if (isAttachedToWindow && !ticker.isStarted) {
+                    ticker.start()
+                }
+                invalidate()
+            }
+        }
 
     var value: Float = 50f
         set(v) {
@@ -158,7 +171,7 @@ class LiquidPillSlider @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (!ticker.isStarted) ticker.start()
+        if (!lowPowerMode && !ticker.isStarted) ticker.start()
     }
 
     override fun onDetachedFromWindow() {
@@ -236,7 +249,11 @@ class LiquidPillSlider @JvmOverloads constructor(
         canvas.clipPath(clipPath)
 
         // Transparent frosted glass base (when nested inside a real LiquidGlassView lens).
-        trackPaint.color = Color.argb((14 + (dragEnergy * 18)).toInt(), 255, 255, 255)
+        trackPaint.color = if (lowPowerMode) {
+            Color.argb(42, 16, 20, 32)
+        } else {
+            Color.argb((14 + (dragEnergy * 18)).toInt(), 255, 255, 255)
+        }
         canvas.drawRect(trackRect, trackPaint)
 
         val span = (valueTo - valueFrom).coerceAtLeast(0.001f)
@@ -254,18 +271,20 @@ class LiquidPillSlider @JvmOverloads constructor(
             fillPaint.alpha = (188 + (dragEnergy * 48)).toInt().coerceAtMost(245)
             canvas.drawRoundRect(fillRect, radius, radius, fillPaint)
 
-            canvas.save()
-            canvas.clipRect(0f, 0f, fillRight, h)
-            when (effectStyle) {
-                SliderEffectStyle.OCEAN_WAVES -> drawOceanWavesEffect(canvas, fillRight, h, frac)
-                SliderEffectStyle.BASS_PULSE -> drawBassPulseEffect(canvas, fillRight, h, frac)
-                SliderEffectStyle.SOUND_BOOST -> drawSoundBoostEffect(canvas, fillRight, h, frac)
-                SliderEffectStyle.SPATIAL_ORBIT -> drawSpatialOrbitEffect(canvas, fillRight, h, frac)
-                SliderEffectStyle.SPEED_TIME -> drawSpeedTimeEffect(canvas, fillRight, h, frac)
-                SliderEffectStyle.REVERB_ECHO -> drawReverbEchoEffect(canvas, fillRight, h, frac)
-                SliderEffectStyle.EQ_SHIMMER -> drawEqShimmerEffect(canvas, fillRight, h)
+            if (!lowPowerMode) {
+                canvas.save()
+                canvas.clipRect(0f, 0f, fillRight, h)
+                when (effectStyle) {
+                    SliderEffectStyle.OCEAN_WAVES -> drawOceanWavesEffect(canvas, fillRight, h, frac)
+                    SliderEffectStyle.BASS_PULSE -> drawBassPulseEffect(canvas, fillRight, h, frac)
+                    SliderEffectStyle.SOUND_BOOST -> drawSoundBoostEffect(canvas, fillRight, h, frac)
+                    SliderEffectStyle.SPATIAL_ORBIT -> drawSpatialOrbitEffect(canvas, fillRight, h, frac)
+                    SliderEffectStyle.SPEED_TIME -> drawSpeedTimeEffect(canvas, fillRight, h, frac)
+                    SliderEffectStyle.REVERB_ECHO -> drawReverbEchoEffect(canvas, fillRight, h, frac)
+                    SliderEffectStyle.EQ_SHIMMER -> drawEqShimmerEffect(canvas, fillRight, h)
+                }
+                canvas.restore()
             }
-            canvas.restore()
         }
 
         if (dragEnergy > 0.03f) {

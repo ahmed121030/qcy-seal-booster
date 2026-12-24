@@ -1,6 +1,7 @@
 package com.ahmed.qcysealbooster
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.Cursor
@@ -11,31 +12,48 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.ahmed.qcysealbooster.audio.BoostForegroundService
 import com.ahmed.qcysealbooster.audio.BoostRepository
 import com.ahmed.qcysealbooster.audio.LocalMusicScanner
 import com.ahmed.qcysealbooster.audio.MediaSessionListenerService
+import com.ahmed.qcysealbooster.audio.PlaylistStore
 import com.ahmed.qcysealbooster.databinding.ActivityMainBinding
 import com.ahmed.qcysealbooster.model.BoostPreset
 import com.ahmed.qcysealbooster.model.BoostRuntimeStatus
 import com.ahmed.qcysealbooster.model.BoostSettings
 import com.ahmed.qcysealbooster.model.LocalAudioTrack
+import com.ahmed.qcysealbooster.model.LocalPlaylist
+import com.ahmed.qcysealbooster.model.PlaylistRepeatMode
 import com.ahmed.qcysealbooster.ui.LiquidPillSlider
 import com.ahmed.qcysealbooster.ui.SliderEffectStyle
+import com.ahmed.qcysealbooster.ui.SpotifyPlaylistAdapter
+import com.example.liquidglass.GlassAccessibilityMode
 import com.example.liquidglass.GlassMaterial
+import com.example.liquidglass.LiquidGlassButton
 import com.example.liquidglass.LiquidGlassChip
+import com.example.liquidglass.LiquidGlassListItem
 import com.example.liquidglass.LiquidGlassToast
 import com.example.liquidglass.LiquidGlassView
 import com.example.liquidglass.ScrollEdgeBlurView
@@ -46,9 +64,18 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var glassPanels: List<LiquidGlassView>
+    private lateinit var sliderGlasses: List<LiquidGlassView>
+    private lateinit var glassButtons: List<LiquidGlassButton>
+    private lateinit var optionItems: List<LiquidGlassListItem>
+    private lateinit var pillSliders: List<LiquidPillSlider>
+    private lateinit var playlistAdapter: SpotifyPlaylistAdapter
+
     private var isProgrammaticUiUpdate = false
     private var lastRenderedTrackIds: List<Long> = emptyList()
+    private var lastPlaylistSignature: String = ""
+    private var searchQuery: String = ""
     private var matchedLocalTrack: LocalAudioTrack? = null
+    private var lastAppliedGlassEnabled: Boolean? = null
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -86,10 +113,13 @@ class MainActivity : AppCompatActivity() {
 
         applyEdgeToEdgePadding()
         setupLiquidGlassSystem()
+        setupPlaylistRecyclerView()
         animateEntranceCards()
         configureSliders()
 
         BoostRepository.ensureInitialized(this)
+        val savedPlaylists = PlaylistStore.loadPlaylists(this)
+        BoostRepository.updateRuntime { it.copy(playlists = savedPlaylists) }
         requestNotificationPermissionIfNeeded()
 
         setupListeners()
@@ -125,7 +155,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun scanDeviceMusicLibrary() {
         lifecycleScope.launch {
-            val songs = LocalMusicScanner.scanDeviceAudio(this@MainActivity, limit = 16)
+            val songs = LocalMusicScanner.scanDeviceAudio(this@MainActivity, limit = 1500)
             BoostRepository.updateRuntime {
                 it.copy(audioLibraryGranted = true, localTracks = songs)
             }
@@ -175,12 +205,13 @@ class MainActivity : AppCompatActivity() {
             binding.cardHeader,
             binding.cardNowPlaying,
             binding.cardHero,
+            binding.cardSpotifyPlaylist,
             binding.cardSlowedReverb,
             binding.cardPresets,
             binding.cardEq,
             binding.cardEngine
         )
-        val sliderGlasses = listOf(
+        sliderGlasses = listOf(
             binding.glassSliderBoost,
             binding.glassSliderDepth,
             binding.glassSliderBass,
@@ -193,7 +224,7 @@ class MainActivity : AppCompatActivity() {
             binding.glassEq4,
             binding.glassEq5
         )
-        val buttons = listOf(
+        glassButtons = listOf(
             binding.btnEnableAutoDetect,
             binding.btnBgPrev,
             binding.btnBgPlayPause,
@@ -202,6 +233,15 @@ class MainActivity : AppCompatActivity() {
             binding.btnPlayMatchedLocal,
             binding.btnHandPressMax,
             binding.btnPanicKill,
+            binding.btnPlPlayAll,
+            binding.btnPlNew,
+            binding.btnPlShuffle,
+            binding.btnPlEdit,
+            binding.btnPlDelete,
+            binding.btnPlPrev,
+            binding.btnPlPlayPause,
+            binding.btnPlNext,
+            binding.btnPlRepeat,
             binding.btnScanSongs,
             binding.btnPlayTest,
             binding.btnPickTrack,
@@ -209,6 +249,26 @@ class MainActivity : AppCompatActivity() {
             binding.btnBluetoothSettings,
             binding.btnDevOptions,
             binding.btnSoundSettings
+        )
+        optionItems = listOf(
+            binding.optLiquidGlass,
+            binding.optAmoled,
+            binding.optLimiter,
+            binding.optOverdrive,
+            binding.optGlobalMix
+        )
+        pillSliders = listOf(
+            binding.sliderBoost,
+            binding.sliderOceanDepth,
+            binding.sliderBass,
+            binding.sliderImmersion,
+            binding.sliderSpeed,
+            binding.sliderReverb,
+            binding.sliderEqSub,
+            binding.sliderEqPunch,
+            binding.sliderEqWarmth,
+            binding.sliderEqVocals,
+            binding.sliderEqAir
         )
         glassPanels.forEach { panel ->
             panel.backdropSource = binding.liquidBackdrop
@@ -220,7 +280,7 @@ class MainActivity : AppCompatActivity() {
             sg.enableDynamicBackground = true
             sg.enablePressEffect = false
         }
-        buttons.forEach { btn ->
+        glassButtons.forEach { btn ->
             btn.backdropSource = binding.liquidBackdrop
             btn.enableDynamicBackground = true
             btn.enablePressEffect = true
@@ -230,6 +290,8 @@ class MainActivity : AppCompatActivity() {
         binding.chipGroupPresets.enableDynamicBackground = true
         binding.chipGroupLocalSongs.backdropSource = binding.liquidBackdrop
         binding.chipGroupLocalSongs.enableDynamicBackground = true
+        binding.chipGroupPlaylists.backdropSource = binding.liquidBackdrop
+        binding.chipGroupPlaylists.enableDynamicBackground = true
 
         binding.optionsGlassGroup.backdropSource = binding.liquidBackdrop
         binding.optionsGlassGroup.enableDynamicBackground = true
@@ -241,6 +303,87 @@ class MainActivity : AppCompatActivity() {
         binding.scrollEdgeBottom.edge = ScrollEdgeBlurView.Edge.BOTTOM
         binding.scrollEdgeBottom.maxBlurRadius = 46f
         binding.scrollEdgeBottom.bindScrollView(binding.scrollRoot)
+    }
+
+    private fun applyLiquidGlassEnabled(enabled: Boolean) {
+        if (lastAppliedGlassEnabled == enabled) return
+        lastAppliedGlassEnabled = enabled
+
+        val mode = if (enabled) GlassAccessibilityMode.FORCE_FULL else GlassAccessibilityMode.FORCE_OPAQUE
+        glassPanels.forEach {
+            it.accessibilityMode = mode
+            it.enableDynamicBackground = enabled
+            it.useShaderPipeline = enabled
+            it.enableSensorHighlight = enabled
+        }
+        sliderGlasses.forEach {
+            it.accessibilityMode = mode
+            it.enableDynamicBackground = enabled
+            it.useShaderPipeline = enabled
+        }
+        glassButtons.forEach {
+            it.accessibilityMode = mode
+            it.enableDynamicBackground = enabled
+            it.useShaderPipeline = enabled
+            it.enableSensorHighlight = enabled
+        }
+        optionItems.forEach {
+            it.accessibilityMode = mode
+            it.enableDynamicBackground = enabled
+            it.useShaderPipeline = enabled
+            it.enableSensorHighlight = enabled
+        }
+        binding.chipGroupPresets.enableDynamicBackground = enabled
+        binding.chipGroupLocalSongs.enableDynamicBackground = enabled
+        binding.chipGroupPlaylists.enableDynamicBackground = enabled
+        binding.optionsGlassGroup.enableDynamicBackground = enabled
+
+        listOf(binding.chipGroupPresets, binding.chipGroupLocalSongs, binding.chipGroupPlaylists).forEach { group ->
+            for (i in 0 until group.childCount) {
+                (group.getChildAt(i) as? LiquidGlassChip)?.apply {
+                    accessibilityMode = mode
+                    useShaderPipeline = enabled
+                    enableDynamicBackground = enabled
+                }
+            }
+        }
+
+        pillSliders.forEach { it.lowPowerMode = !enabled }
+        binding.scrollEdgeTop.visibility = if (enabled) View.VISIBLE else View.GONE
+        binding.scrollEdgeBottom.visibility = if (enabled) View.VISIBLE else View.GONE
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupPlaylistRecyclerView() {
+        playlistAdapter = SpotifyPlaylistAdapter(
+            onTrackClick = { track ->
+                val plId = BoostRepository.runtime.value.selectedPlaylistId
+                BoostForegroundService.playQueueTrack(this, track.id, plId)
+                showGlassToast("Playing: ${track.title}")
+            },
+            onActionClick = { track ->
+                val runtime = BoostRepository.runtime.value
+                val selectedPlId = runtime.selectedPlaylistId
+                if (selectedPlId == LocalPlaylist.ALL_SONGS_ID) {
+                    showAddToPlaylistDialog(track)
+                } else {
+                    val updated = PlaylistStore.removeTrack(this, selectedPlId, track.id)
+                    BoostRepository.updateRuntime { it.copy(playlists = updated) }
+                    BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_RELOAD_PLAYLISTS)
+                    showGlassToast("Removed from playlist")
+                }
+            }
+        )
+        binding.rvPlaylistTracks.apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = playlistAdapter
+            setOnTouchListener { v, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_MOVE) {
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                false
+            }
+        }
     }
 
     private fun animateEntranceCards() {
@@ -386,8 +529,72 @@ class MainActivity : AppCompatActivity() {
                     reverbPercent = p.defaultReverbPercent
                 )
             }
-            BoostForegroundService.playCustomTrack(this, track.uri, track.title)
+            BoostForegroundService.playQueueTrack(this, track.id, LocalPlaylist.ALL_SONGS_ID)
             showGlassToast("Playing Slowed+Reverb: ${track.title}")
+        }
+
+        // Spotify-style Playlist Hub Actions
+        binding.btnPlPlayAll.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            val r = BoostRepository.runtime.value
+            if (!r.audioLibraryGranted) {
+                audioPermissionLauncher.launch(audioReadPermission())
+                return@setOnClickListener
+            }
+            BoostForegroundService.playPlaylist(this, r.selectedPlaylistId)
+        }
+        binding.btnPlNew.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            if (!BoostRepository.runtime.value.audioLibraryGranted) {
+                audioPermissionLauncher.launch(audioReadPermission())
+                return@setOnClickListener
+            }
+            showPlaylistEditorDialog(existing = null, preselectedTrackId = null)
+        }
+        binding.btnPlShuffle.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_TOGGLE_SHUFFLE)
+        }
+        binding.btnPlEdit.setOnClickListener {
+            val r = BoostRepository.runtime.value
+            val current = r.playlists.firstOrNull { it.id == r.selectedPlaylistId } ?: return@setOnClickListener
+            showPlaylistEditorDialog(existing = current, preselectedTrackId = null)
+        }
+        binding.btnPlDelete.setOnClickListener {
+            val r = BoostRepository.runtime.value
+            val current = r.playlists.firstOrNull { it.id == r.selectedPlaylistId } ?: return@setOnClickListener
+            AlertDialog.Builder(this)
+                .setTitle("Delete Playlist")
+                .setMessage("Delete \"${current.name}\"?")
+                .setPositiveButton("Delete") { _, _ ->
+                    val updated = PlaylistStore.deletePlaylist(this, current.id)
+                    BoostRepository.updateRuntime {
+                        it.copy(playlists = updated, selectedPlaylistId = LocalPlaylist.ALL_SONGS_ID)
+                    }
+                    BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_RELOAD_PLAYLISTS)
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+        binding.btnPlPrev.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_PLAYLIST_PREV)
+        }
+        binding.btnPlPlayPause.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_TOGGLE_TEST_AUDIO)
+        }
+        binding.btnPlNext.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_PLAYLIST_NEXT)
+        }
+        binding.btnPlRepeat.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_CYCLE_REPEAT)
+        }
+        binding.etPlaylistSearch.doAfterTextChanged { text ->
+            searchQuery = text?.toString()?.trim().orEmpty()
+            updatePlaylistListContent(BoostRepository.runtime.value)
         }
 
         binding.btnScanSongs.setOnClickListener {
@@ -510,6 +717,12 @@ class MainActivity : AppCompatActivity() {
         bindEqSlider(binding.sliderEqVocals) { s, v -> s.copy(preset = BoostPreset.CUSTOM, customVocalsDb = v) }
         bindEqSlider(binding.sliderEqAir) { s, v -> s.copy(preset = BoostPreset.CUSTOM, customAirDb = v) }
 
+        binding.switchLiquidGlass.setOnCheckedChangeListener { _, checked ->
+            if (isProgrammaticUiUpdate) return@setOnCheckedChangeListener
+            BoostRepository.updateSettings(this) { it.copy(liquidGlassEnabled = checked) }
+            showGlassToast(if (checked) "Liquid Glass ON" else "Lite Performance Mode ON")
+        }
+
         binding.switchAmoled.setOnCheckedChangeListener { _, checked ->
             if (isProgrammaticUiUpdate) return@setOnCheckedChangeListener
             BoostRepository.updateSettings(this) { it.copy(amoledMode = checked) }
@@ -585,17 +798,21 @@ class MainActivity : AppCompatActivity() {
             binding.switchMaster.isChecked = s.masterEnabled
             binding.switchMaster.text = if (s.masterEnabled) "ON" else "OFF"
 
+            applyLiquidGlassEnabled(s.liquidGlassEnabled)
+
             binding.liquidBackdrop.setVisualState(
                 s.masterEnabled,
                 maxOf(s.bassSlamPercent, s.oceanDepthPercent),
-                s.amoledMode
+                s.amoledMode,
+                lowPower = !s.liquidGlassEnabled
             )
             binding.boostMeter.setMeterState(
                 s.boostPercent,
                 s.bassSlamPercent,
                 s.oceanDepthPercent,
                 s.immersionPercent,
-                s.masterEnabled
+                s.masterEnabled,
+                lowPower = !s.liquidGlassEnabled
             )
 
             binding.sliderBoost.value = s.boostPercent.toFloat()
@@ -630,10 +847,16 @@ class MainActivity : AppCompatActivity() {
             binding.sliderEqAir.value =
                 if (s.preset == BoostPreset.CUSTOM) s.customAirDb else s.preset.oceanAirDb
 
+            binding.switchLiquidGlass.isChecked = s.liquidGlassEnabled
             binding.switchAmoled.isChecked = s.amoledMode
             binding.switchLimiter.isChecked = s.limiterEnabled
             binding.switchOverdrive.isChecked = s.rawOverdriveEnabled
             binding.switchGlobalMix.isChecked = s.globalMixEnabled
+
+            val runtime = BoostRepository.runtime.value
+            if (runtime.playingTrackId != null) {
+                binding.tvPlNowMeta.text = "${"%.2f".format(s.playbackSpeed)}x • ${runtime.reverbStatusLabel}"
+            }
         } finally {
             isProgrammaticUiUpdate = false
         }
@@ -643,7 +866,6 @@ class MainActivity : AppCompatActivity() {
         val btTag = if (r.isBluetoothHeadset) "🎧 " else "🔊 "
         binding.tvOutputDevice.text = "$btTag${r.connectedOutputName} • Vol ${r.mediaVolumePercent}%"
 
-        // Render Auto Background Now Playing + live Album Art behind Liquid Glass backdrop!
         val np = r.backgroundNowPlaying
         binding.btnEnableAutoDetect.visibility =
             if (np.notificationAccessGranted) View.GONE else View.VISIBLE
@@ -677,27 +899,26 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Smart match between background song and local phone audio library.
         matchedLocalTrack = if (np.title.isNotBlank() && r.localTracks.isNotEmpty()) {
-            val query = np.title.lowercase().trim()
-            r.localTracks.firstOrNull {
-                it.title.lowercase().contains(query) || query.contains(it.title.lowercase())
-            }
+            LocalMusicScanner.findBestMatch(np.title, np.artist, r.localTracks)
         } else {
             null
         }
         binding.btnPlayMatchedLocal.visibility =
             if (matchedLocalTrack != null) View.VISIBLE else View.GONE
 
-        // Render Auto-Scanned Local Library Liquid Glass Chips.
+        // Render Spotify-Style Playlist Hub
+        renderSpotifyPlaylistHub(r)
+
         binding.btnScanSongs.visibility = if (r.audioLibraryGranted) View.GONE else View.VISIBLE
         binding.scrollLocalSongs.visibility =
             if (r.audioLibraryGranted && r.localTracks.isNotEmpty()) View.VISIBLE else View.GONE
 
-        val newIds = r.localTracks.map { it.id }
+        val quickSongs = r.localTracks.take(16)
+        val newIds = quickSongs.map { it.id }
         if (newIds != lastRenderedTrackIds) {
             lastRenderedTrackIds = newIds
-            renderLocalSongChips(r.localTracks)
+            renderLocalSongChips(quickSongs)
         }
 
         binding.tvTestTrackName.text =
@@ -707,7 +928,7 @@ class MainActivity : AppCompatActivity() {
         val diagText = buildString {
             appendLine("Service: ${if (r.serviceRunning) "Running" else "Standby"} | Media Vol: ${r.mediaVolumePercent}%")
             if (r.sessions.isEmpty()) {
-                append("Play Spotify/YouTube Music or tap any song above.")
+                append("Play Spotify/YouTube Music or pick a playlist above.")
             } else {
                 r.sessions.forEach { sess ->
                     val state = if (sess.active) "ACTIVE" else "STANDBY"
@@ -721,7 +942,239 @@ class MainActivity : AppCompatActivity() {
         binding.tvDiagnostics.text = diagText
     }
 
+    private fun renderSpotifyPlaylistHub(r: BoostRuntimeStatus) {
+        val selectedPl = r.playlists.firstOrNull { it.id == r.selectedPlaylistId }
+        val isCustom = selectedPl != null
+
+        binding.tvPlaylistTitle.text = selectedPl?.name ?: "All Phone Songs"
+        binding.btnPlEdit.visibility = if (isCustom) View.VISIBLE else View.GONE
+        binding.btnPlDelete.visibility = if (isCustom) View.VISIBLE else View.GONE
+        binding.btnPlShuffle.text = if (r.shuffleEnabled) "Shuffle: ON" else "Shuffle: OFF"
+        binding.btnPlPlayAll.text = if (r.testAudioPlaying && r.playingTrackId != null) "⏸" else "▶"
+        binding.btnPlRepeat.text = when (r.repeatMode) {
+            PlaylistRepeatMode.ALL -> "Loop: All"
+            PlaylistRepeatMode.ONE -> "Loop: 1"
+            PlaylistRepeatMode.OFF -> "Loop: Off"
+        }
+
+        if (r.playingTrackId != null) {
+            binding.layoutPlaylistNowBar.visibility = View.VISIBLE
+            binding.tvPlNowTitle.text = r.playingTrackTitle.ifBlank { "Playing Track" }
+            binding.tvPlNowMeta.text = "${r.activeSpeedLabel} • ${r.reverbStatusLabel}"
+            binding.btnPlPlayPause.text = if (r.testAudioPlaying) "Pause" else "Play"
+        } else {
+            binding.layoutPlaylistNowBar.visibility = View.GONE
+        }
+
+        val sig = "${r.selectedPlaylistId}|" + r.playlists.joinToString(",") { "${it.id}:${it.name}:${it.trackIds.size}" }
+        if (sig != lastPlaylistSignature) {
+            lastPlaylistSignature = sig
+            renderPlaylistChips(r)
+        }
+
+        updatePlaylistListContent(r)
+    }
+
+    private fun updatePlaylistListContent(r: BoostRuntimeStatus) {
+        val queue = PlaylistStore.resolveTracksForPlaylist(r.selectedPlaylistId, r.playlists, r.localTracks)
+        val isCustom = r.selectedPlaylistId != LocalPlaylist.ALL_SONGS_ID
+        binding.tvPlaylistMeta.text = "${queue.size} tracks • Slowed + Reverb Ready"
+
+        val filtered = if (searchQuery.isBlank()) {
+            queue
+        } else {
+            val q = searchQuery.lowercase()
+            queue.filter {
+                it.title.lowercase().contains(q) || it.artist.lowercase().contains(q)
+            }
+        }
+
+        if (!r.audioLibraryGranted) {
+            binding.tvPlaylistEmpty.visibility = View.VISIBLE
+            binding.tvPlaylistEmpty.text = "اضغط الزرار تحت (قراءة أغاني الموبايل) أو زرار ▶ عشان يظهرلك كل أغانيك"
+            binding.rvPlaylistTracks.visibility = View.GONE
+        } else if (filtered.isEmpty()) {
+            binding.tvPlaylistEmpty.visibility = View.VISIBLE
+            binding.tvPlaylistEmpty.text = if (isCustom && queue.isEmpty()) {
+                "البلاي ليست فاضية — اضغط + جمب أي أغنية من All Phone Songs أو Edit فوق"
+            } else {
+                "مفيش أغاني مطابقة للبحث ده"
+            }
+            binding.rvPlaylistTracks.visibility = View.GONE
+        } else {
+            binding.tvPlaylistEmpty.visibility = View.GONE
+            binding.rvPlaylistTracks.visibility = View.VISIBLE
+        }
+
+        playlistAdapter.submitData(
+            newTracks = filtered,
+            activeTrackId = r.playingTrackId,
+            currentlyPlaying = r.testAudioPlaying,
+            customPlaylistSelected = isCustom
+        )
+    }
+
+    private fun renderPlaylistChips(r: BoostRuntimeStatus) {
+        val glassOn = BoostRepository.settings.value.liquidGlassEnabled
+        val mode = if (glassOn) GlassAccessibilityMode.FORCE_FULL else GlassAccessibilityMode.FORCE_OPAQUE
+        binding.chipGroupPlaylists.removeAllViews()
+
+        val allEntries = listOf(LocalPlaylist(LocalPlaylist.ALL_SONGS_ID, "All Phone Songs", emptyList())) + r.playlists
+        allEntries.forEach { pl ->
+            val chip = LiquidGlassChip(this).apply {
+                text = pl.name
+                isCheckable = true
+                isChecked = (pl.id == r.selectedPlaylistId)
+                setTextColor(Color.WHITE)
+                material = GlassMaterial.CLEAR
+                blurAmount = 0.038f
+                refractionHeight = 22f
+                dispersionStrength = 0.24f
+                checkedTint = if (pl.id == LocalPlaylist.ALL_SONGS_ID) 0x7700B8D4 else 0x771DB954
+                backdropSource = binding.liquidBackdrop
+                accessibilityMode = mode
+                useShaderPipeline = glassOn
+                enableDynamicBackground = glassOn
+                setOnClickListener {
+                    BoostRepository.updateRuntime { it.copy(selectedPlaylistId = pl.id) }
+                }
+            }
+            binding.chipGroupPlaylists.addView(chip)
+        }
+    }
+
+    private fun showAddToPlaylistDialog(track: LocalAudioTrack) {
+        val playlists = PlaylistStore.loadPlaylists(this)
+        val names = playlists.map { "${it.name} (${it.trackIds.size})" } + "+ Create New Playlist..."
+        AlertDialog.Builder(this)
+            .setTitle("Add \"${track.title}\" to Playlist")
+            .setItems(names.toTypedArray()) { _, which ->
+                if (which == playlists.size) {
+                    showPlaylistEditorDialog(existing = null, preselectedTrackId = track.id)
+                } else {
+                    val target = playlists[which]
+                    val updated = PlaylistStore.addTrack(this, target.id, track.id)
+                    BoostRepository.updateRuntime { it.copy(playlists = updated) }
+                    BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_RELOAD_PLAYLISTS)
+                    showGlassToast("Added to ${target.name}")
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showPlaylistEditorDialog(existing: LocalPlaylist?, preselectedTrackId: Long?) {
+        val allTracks = BoostRepository.runtime.value.localTracks
+        if (allTracks.isEmpty()) {
+            showGlassToast("Scan your phone songs first")
+            return
+        }
+
+        val density = resources.displayMetrics.density
+        val pad = (14f * density).roundToInt()
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+
+        val nameInput = EditText(this).apply {
+            hint = "Playlist name (e.g. Night Slowed)"
+            setText(existing?.name ?: "")
+        }
+        container.addView(nameInput)
+
+        val filterInput = EditText(this).apply {
+            hint = "Filter songs..."
+        }
+        container.addView(filterInput)
+
+        val selectAllBtn = Button(this).apply {
+            text = "Select / Clear All Visible"
+        }
+        container.addView(selectAllBtn)
+
+        val selectedIds = mutableSetOf<Long>().apply {
+            existing?.trackIds?.let { addAll(it) }
+            preselectedTrackId?.let { add(it) }
+        }
+
+        var visibleTracks: List<LocalAudioTrack> = allTracks
+        val listView = ListView(this).apply {
+            choiceMode = ListView.CHOICE_MODE_MULTIPLE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (300f * density).roundToInt()
+            )
+        }
+        container.addView(listView)
+
+        fun refreshList(query: String) {
+            visibleTracks = if (query.isBlank()) {
+                allTracks
+            } else {
+                val q = query.lowercase()
+                allTracks.filter { it.title.lowercase().contains(q) || it.artist.lowercase().contains(q) }
+            }
+            val labels = visibleTracks.map { "${it.title} • ${it.artist}" }
+            listView.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_multiple_choice, labels)
+            visibleTracks.forEachIndexed { idx, tr ->
+                listView.setItemChecked(idx, selectedIds.contains(tr.id))
+            }
+        }
+
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val tr = visibleTracks[position]
+            if (listView.isItemChecked(position)) selectedIds.add(tr.id) else selectedIds.remove(tr.id)
+        }
+        selectAllBtn.setOnClickListener {
+            val allChecked = visibleTracks.all { selectedIds.contains(it.id) }
+            if (allChecked) {
+                visibleTracks.forEach { selectedIds.remove(it.id) }
+            } else {
+                visibleTracks.forEach { selectedIds.add(it.id) }
+            }
+            visibleTracks.forEachIndexed { idx, tr ->
+                listView.setItemChecked(idx, selectedIds.contains(tr.id))
+            }
+        }
+        filterInput.doAfterTextChanged { q ->
+            refreshList(q?.toString()?.trim().orEmpty())
+        }
+        refreshList("")
+
+        AlertDialog.Builder(this)
+            .setTitle(if (existing == null) "Create Spotify-Style Playlist" else "Edit \"${existing.name}\"")
+            .setView(container)
+            .setPositiveButton("Save Playlist") { _, _ ->
+                val title = nameInput.text?.toString()?.trim().orEmpty()
+                val updated = if (existing == null) {
+                    PlaylistStore.createPlaylist(this, title, selectedIds.toList())
+                } else {
+                    val renamed = PlaylistStore.loadPlaylists(this).map { pl ->
+                        if (pl.id == existing.id) {
+                            pl.copy(
+                                name = title.ifBlank { pl.name },
+                                trackIds = selectedIds.toList()
+                            )
+                        } else pl
+                    }
+                    PlaylistStore.savePlaylists(this, renamed)
+                    renamed
+                }
+                val activeId = existing?.id ?: updated.lastOrNull()?.id ?: LocalPlaylist.ALL_SONGS_ID
+                BoostRepository.updateRuntime {
+                    it.copy(playlists = updated, selectedPlaylistId = activeId)
+                }
+                BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_RELOAD_PLAYLISTS)
+                showGlassToast("Playlist saved (${selectedIds.size} songs)")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun renderLocalSongChips(tracks: List<LocalAudioTrack>) {
+        val glassOn = BoostRepository.settings.value.liquidGlassEnabled
+        val mode = if (glassOn) GlassAccessibilityMode.FORCE_FULL else GlassAccessibilityMode.FORCE_OPAQUE
         binding.chipGroupLocalSongs.removeAllViews()
         tracks.forEach { track ->
             val chip = LiquidGlassChip(this).apply {
@@ -738,9 +1191,15 @@ class MainActivity : AppCompatActivity() {
                 dispersionStrength = 0.28f
                 checkedTint = 0x776D4AFF
                 backdropSource = binding.liquidBackdrop
-                enableDynamicBackground = true
+                accessibilityMode = mode
+                useShaderPipeline = glassOn
+                enableDynamicBackground = glassOn
                 setOnClickListener {
-                    BoostForegroundService.playCustomTrack(this@MainActivity, track.uri, track.title)
+                    BoostForegroundService.playQueueTrack(
+                        this@MainActivity,
+                        track.id,
+                        LocalPlaylist.ALL_SONGS_ID
+                    )
                     showGlassToast("Playing: ${track.title}")
                 }
             }
@@ -750,7 +1209,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun showGlassToast(message: String) {
         try {
-            LiquidGlassToast.makeText(this, message, LiquidGlassToast.LENGTH_SHORT).show()
+            if (BoostRepository.settings.value.liquidGlassEnabled) {
+                LiquidGlassToast.makeText(this, message, LiquidGlassToast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+            }
         } catch (_: Throwable) {
         }
     }

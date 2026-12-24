@@ -26,6 +26,9 @@ import com.ahmed.qcysealbooster.MainActivity
 import com.ahmed.qcysealbooster.R
 import com.ahmed.qcysealbooster.model.ActiveSessionStatus
 import com.ahmed.qcysealbooster.model.BoostSettings
+import com.ahmed.qcysealbooster.model.LocalAudioTrack
+import com.ahmed.qcysealbooster.model.LocalPlaylist
+import com.ahmed.qcysealbooster.model.PlaylistRepeatMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -118,6 +121,9 @@ class BoostForegroundService : Service() {
                     )
                 }
                 updateNotificationIfNeeded()
+            },
+            onTrackCompleted = {
+                mainHandler.post { handleQueueTrackCompleted() }
             }
         )
 
@@ -125,7 +131,10 @@ class BoostForegroundService : Service() {
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, mainHandler)
         refreshAudioDeviceAndVolume()
 
-        BoostRepository.updateRuntime { it.copy(serviceRunning = true) }
+        val savedPlaylists = PlaylistStore.loadPlaylists(this)
+        BoostRepository.updateRuntime {
+            it.copy(serviceRunning = true, playlists = savedPlaylists)
+        }
 
         serviceScope.launch {
             BoostRepository.settings.collectLatest { settings ->
@@ -159,12 +168,54 @@ class BoostForegroundService : Service() {
                 val uriStr = intent.getStringExtra(EXTRA_TRACK_URI)
                 val label = intent.getStringExtra(EXTRA_TRACK_LABEL) ?: "Local Track"
                 if (!uriStr.isNullOrBlank()) {
+                    BoostRepository.updateRuntime { it.copy(playingTrackId = null, playingTrackTitle = label, playingTrackArtist = "Local File") }
+                    testPlayer.loopSingleTrack = true
                     testPlayer.setCustomTrack(Uri.parse(uriStr), label)
                     testPlayer.start(settings)
                 }
             }
             ACTION_CLEAR_CUSTOM_TRACK -> {
+                BoostRepository.updateRuntime { it.copy(playingTrackId = null, playingTrackTitle = "", playingTrackArtist = "") }
+                testPlayer.loopSingleTrack = true
                 testPlayer.clearCustomTrack()
+            }
+            ACTION_PLAY_QUEUE_TRACK -> {
+                val trackId = intent.getLongExtra(EXTRA_TRACK_ID, -1L)
+                val playlistId = intent.getStringExtra(EXTRA_PLAYLIST_ID)
+                if (playlistId != null) {
+                    BoostRepository.updateRuntime { it.copy(selectedPlaylistId = playlistId) }
+                }
+                playTrackById(trackId, settings)
+            }
+            ACTION_PLAYLIST_PLAY_ALL -> {
+                val playlistId = intent.getStringExtra(EXTRA_PLAYLIST_ID)
+                if (playlistId != null) {
+                    BoostRepository.updateRuntime { it.copy(selectedPlaylistId = playlistId) }
+                }
+                playCurrentPlaylistFromStartOrToggle(settings)
+            }
+            ACTION_PLAYLIST_NEXT -> {
+                advanceQueue(delta = +1, settings = settings)
+            }
+            ACTION_PLAYLIST_PREV -> {
+                advanceQueue(delta = -1, settings = settings)
+            }
+            ACTION_TOGGLE_SHUFFLE -> {
+                BoostRepository.updateRuntime { it.copy(shuffleEnabled = !it.shuffleEnabled) }
+            }
+            ACTION_CYCLE_REPEAT -> {
+                val nextMode = BoostRepository.runtime.value.repeatMode.next()
+                BoostRepository.updateRuntime { it.copy(repeatMode = nextMode) }
+                updateLoopBehaviorForQueue()
+            }
+            ACTION_RELOAD_PLAYLISTS -> {
+                val reloaded = PlaylistStore.loadPlaylists(this)
+                BoostRepository.updateRuntime { state ->
+                    val validSelection = if (state.selectedPlaylistId == LocalPlaylist.ALL_SONGS_ID ||
+                        reloaded.any { it.id == state.selectedPlaylistId }
+                    ) state.selectedPlaylistId else LocalPlaylist.ALL_SONGS_ID
+                    state.copy(playlists = reloaded, selectedPlaylistId = validSelection)
+                }
             }
             ACTION_REFRESH_STATUS -> {
                 refreshAudioDeviceAndVolume()
@@ -196,6 +247,96 @@ class BoostForegroundService : Service() {
         }
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    private fun resolveActiveQueue(): List<LocalAudioTrack> {
+        val r = BoostRepository.runtime.value
+        return PlaylistStore.resolveTracksForPlaylist(r.selectedPlaylistId, r.playlists, r.localTracks)
+    }
+
+    private fun updateLoopBehaviorForQueue() {
+        val r = BoostRepository.runtime.value
+        val queueSize = resolveActiveQueue().size
+        testPlayer.loopSingleTrack = when {
+            r.playingTrackId == null -> true
+            r.repeatMode == PlaylistRepeatMode.ONE -> true
+            queueSize <= 1 && r.repeatMode == PlaylistRepeatMode.ALL -> true
+            else -> false
+        }
+    }
+
+    private fun playTrackById(trackId: Long, settings: BoostSettings) {
+        val queue = resolveActiveQueue()
+        val track = queue.firstOrNull { it.id == trackId }
+            ?: BoostRepository.runtime.value.localTracks.firstOrNull { it.id == trackId }
+            ?: return
+        startQueueTrack(track, settings)
+    }
+
+    private fun playCurrentPlaylistFromStartOrToggle(settings: BoostSettings) {
+        val queue = resolveActiveQueue()
+        if (queue.isEmpty()) return
+        val r = BoostRepository.runtime.value
+        if (r.playingTrackId != null && queue.any { it.id == r.playingTrackId } && testPlayer.isPlaying()) {
+            testPlayer.toggle(settings)
+            return
+        }
+        val firstTrack = if (r.shuffleEnabled) queue.random() else queue.first()
+        startQueueTrack(firstTrack, settings)
+    }
+
+    private fun startQueueTrack(track: LocalAudioTrack, settings: BoostSettings) {
+        MediaSessionListenerService.pauseIfPlaying()
+        BoostRepository.updateRuntime {
+            it.copy(
+                playingTrackId = track.id,
+                playingTrackTitle = track.title,
+                playingTrackArtist = track.artist
+            )
+        }
+        updateLoopBehaviorForQueue()
+        testPlayer.setCustomTrack(track.uri, track.title)
+        testPlayer.start(settings)
+    }
+
+    private fun handleQueueTrackCompleted() {
+        val r = BoostRepository.runtime.value
+        if (r.playingTrackId == null) return
+        if (r.repeatMode == PlaylistRepeatMode.ONE) {
+            playTrackById(r.playingTrackId, BoostRepository.settings.value)
+            return
+        }
+        val queue = resolveActiveQueue()
+        if (queue.isEmpty()) return
+        val curIdx = queue.indexOfFirst { it.id == r.playingTrackId }
+        val nextTrack = when {
+            r.shuffleEnabled && queue.size > 1 -> queue.filter { it.id != r.playingTrackId }.random()
+            curIdx < 0 -> queue.first()
+            curIdx + 1 < queue.size -> queue[curIdx + 1]
+            r.repeatMode == PlaylistRepeatMode.ALL -> queue.first()
+            else -> null
+        }
+        if (nextTrack != null) {
+            startQueueTrack(nextTrack, BoostRepository.settings.value)
+        } else {
+            BoostRepository.updateRuntime { it.copy(testAudioPlaying = false) }
+        }
+    }
+
+    private fun advanceQueue(delta: Int, settings: BoostSettings) {
+        val queue = resolveActiveQueue()
+        if (queue.isEmpty()) return
+        val r = BoostRepository.runtime.value
+        val curIdx = queue.indexOfFirst { it.id == r.playingTrackId }
+        val nextTrack = when {
+            r.shuffleEnabled && queue.size > 1 -> queue.filter { it.id != r.playingTrackId }.random()
+            curIdx < 0 -> queue.first()
+            else -> {
+                val wrapped = ((curIdx + delta) % queue.size + queue.size) % queue.size
+                queue[wrapped]
+            }
+        }
+        startQueueTrack(nextTrack, settings)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -399,9 +540,18 @@ class BoostForegroundService : Service() {
         const val ACTION_SET_CUSTOM_TRACK = "com.ahmed.qcysealbooster.action.SET_CUSTOM_TRACK"
         const val ACTION_CLEAR_CUSTOM_TRACK = "com.ahmed.qcysealbooster.action.CLEAR_CUSTOM_TRACK"
         const val ACTION_REFRESH_STATUS = "com.ahmed.qcysealbooster.action.REFRESH_STATUS"
+        const val ACTION_PLAY_QUEUE_TRACK = "com.ahmed.qcysealbooster.action.PLAY_QUEUE_TRACK"
+        const val ACTION_PLAYLIST_PLAY_ALL = "com.ahmed.qcysealbooster.action.PLAYLIST_PLAY_ALL"
+        const val ACTION_PLAYLIST_NEXT = "com.ahmed.qcysealbooster.action.PLAYLIST_NEXT"
+        const val ACTION_PLAYLIST_PREV = "com.ahmed.qcysealbooster.action.PLAYLIST_PREV"
+        const val ACTION_TOGGLE_SHUFFLE = "com.ahmed.qcysealbooster.action.TOGGLE_SHUFFLE"
+        const val ACTION_CYCLE_REPEAT = "com.ahmed.qcysealbooster.action.CYCLE_REPEAT"
+        const val ACTION_RELOAD_PLAYLISTS = "com.ahmed.qcysealbooster.action.RELOAD_PLAYLISTS"
 
         const val EXTRA_TRACK_URI = "extra_track_uri"
         const val EXTRA_TRACK_LABEL = "extra_track_label"
+        const val EXTRA_TRACK_ID = "extra_track_id"
+        const val EXTRA_PLAYLIST_ID = "extra_playlist_id"
 
         fun sendAction(context: Context, action: String) {
             val intent = Intent(context, BoostForegroundService::class.java).setAction(action)
@@ -413,6 +563,21 @@ class BoostForegroundService : Service() {
                 .setAction(ACTION_SET_CUSTOM_TRACK)
                 .putExtra(EXTRA_TRACK_URI, uri.toString())
                 .putExtra(EXTRA_TRACK_LABEL, label)
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun playQueueTrack(context: Context, trackId: Long, playlistId: String) {
+            val intent = Intent(context, BoostForegroundService::class.java)
+                .setAction(ACTION_PLAY_QUEUE_TRACK)
+                .putExtra(EXTRA_TRACK_ID, trackId)
+                .putExtra(EXTRA_PLAYLIST_ID, playlistId)
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun playPlaylist(context: Context, playlistId: String) {
+            val intent = Intent(context, BoostForegroundService::class.java)
+                .setAction(ACTION_PLAYLIST_PLAY_ALL)
+                .putExtra(EXTRA_PLAYLIST_ID, playlistId)
             ContextCompat.startForegroundService(context, intent)
         }
     }

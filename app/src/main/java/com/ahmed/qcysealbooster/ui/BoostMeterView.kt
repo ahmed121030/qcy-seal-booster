@@ -36,6 +36,7 @@ class BoostMeterView @JvmOverloads constructor(
     private var oceanDepthPercent: Int = 75
     private var immersionPercent: Int = 65
     private var active: Boolean = false
+    private var lowPowerMode: Boolean = false
     private var timeSec: Float = 0f
 
     private val arcRect = RectF()
@@ -108,19 +109,27 @@ class BoostMeterView @JvmOverloads constructor(
         bassPercent: Int,
         oceanDepthPercent: Int,
         immersionPercent: Int,
-        active: Boolean
+        active: Boolean,
+        lowPower: Boolean = false
     ) {
         this.targetBoostPercent = boostPercent.coerceIn(100, 1000)
         this.bassPercent = bassPercent.coerceIn(0, 100)
         this.oceanDepthPercent = oceanDepthPercent.coerceIn(0, 100)
         this.immersionPercent = immersionPercent.coerceIn(0, 100)
         this.active = active
+        this.lowPowerMode = lowPower
+        if (lowPower) {
+            animatedBoost = targetBoostPercent.toFloat()
+            ticker.cancel()
+        } else if (isAttachedToWindow && !ticker.isStarted) {
+            ticker.start()
+        }
         invalidate()
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (!ticker.isStarted) ticker.start()
+        if (!lowPowerMode && !ticker.isStarted) ticker.start()
     }
 
     override fun onDetachedFromWindow() {
@@ -180,30 +189,32 @@ class BoostMeterView @JvmOverloads constructor(
         // Orbiting liquid spectrum ticks around the outer dial ring (100%..1000%).
         val tickCount = 28
         val boostFactor = ((animatedBoost - 100f) / 900f).coerceIn(0f, 1f)
-        for (i in 0 until tickCount) {
-            val angleDeg = -225f + (i.toFloat() / (tickCount - 1)) * 270f
-            val rad = Math.toRadians(angleDeg.toDouble())
-            val wave = if (active) {
-                0.35f + 0.65f * abs(sin(timeSec * 3.8f + i * 0.45f))
-            } else {
-                0.2f
-            }
-            val barLen = dp(3f) + wave * dp(11f) * (0.35f + 0.65f * boostFactor)
-            val rStart = radius + dp(9f)
-            val rEnd = rStart + barLen
-            val x1 = cx + cos(rad).toFloat() * rStart
-            val y1 = cy + sin(rad).toFloat() * rStart
-            val x2 = cx + cos(rad).toFloat() * rEnd
-            val y2 = cy + sin(rad).toFloat() * rEnd
+        if (!lowPowerMode) {
+            for (i in 0 until tickCount) {
+                val angleDeg = -225f + (i.toFloat() / (tickCount - 1)) * 270f
+                val rad = Math.toRadians(angleDeg.toDouble())
+                val wave = if (active) {
+                    0.35f + 0.65f * abs(sin(timeSec * 3.8f + i * 0.45f))
+                } else {
+                    0.2f
+                }
+                val barLen = dp(3f) + wave * dp(11f) * (0.35f + 0.65f * boostFactor)
+                val rStart = radius + dp(9f)
+                val rEnd = rStart + barLen
+                val x1 = cx + cos(rad).toFloat() * rStart
+                val y1 = cy + sin(rad).toFloat() * rStart
+                val x2 = cx + cos(rad).toFloat() * rEnd
+                val y2 = cy + sin(rad).toFloat() * rEnd
 
-            val lit = (i.toFloat() / (tickCount - 1)) <= boostFactor
-            spectrumPaint.color = when {
-                !active -> Color.argb(40, 180, 210, 240)
-                lit && animatedBoost > 600f -> Color.argb(200, 255, 110, 165)
-                lit -> Color.argb(190, 0, 229, 255)
-                else -> Color.argb(48, 255, 255, 255)
+                val lit = (i.toFloat() / (tickCount - 1)) <= boostFactor
+                spectrumPaint.color = when {
+                    !active -> Color.argb(40, 180, 210, 240)
+                    lit && animatedBoost > 600f -> Color.argb(200, 255, 110, 165)
+                    lit -> Color.argb(190, 0, 229, 255)
+                    else -> Color.argb(48, 255, 255, 255)
+                }
+                canvas.drawLine(x1, y1, x2, y2, spectrumPaint)
             }
-            canvas.drawLine(x1, y1, x2, y2, spectrumPaint)
         }
 
         // Breathing outer halo when active.

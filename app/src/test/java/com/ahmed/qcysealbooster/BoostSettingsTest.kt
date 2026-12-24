@@ -1,10 +1,15 @@
 package com.ahmed.qcysealbooster
 
+import com.ahmed.qcysealbooster.audio.LocalMusicScanner
+import com.ahmed.qcysealbooster.audio.StereoReverbDsp
 import com.ahmed.qcysealbooster.model.BoostPreset
 import com.ahmed.qcysealbooster.model.BoostSettings
+import com.ahmed.qcysealbooster.model.PlaylistRepeatMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class BoostSettingsTest {
 
@@ -49,7 +54,7 @@ class BoostSettingsTest {
     }
 
     @Test
-    fun `1000 percent boost keeps EQ curves cleanly bounded`() {
+    fun `1000 percent boost keeps EQ curves cleanly bounded and supports glass toggle`() {
         val maxBoost = BoostSettings(
             masterEnabled = true,
             boostPercent = 1000,
@@ -58,13 +63,47 @@ class BoostSettingsTest {
             immersionPercent = 100,
             playbackSpeed = 5.0f,
             reverbPercent = 100,
+            liquidGlassEnabled = false,
             amoledMode = true,
             preset = BoostPreset.CLEAN_LOUDNESS
         )
+        assertFalse(maxBoost.liquidGlassEnabled)
         val bands = maxBoost.resolveTenBandGainsDb()
         assertEquals(10, bands.size)
         bands.forEach { gain ->
             assertTrue("Gain $gain exceeded clean bound at 1000%", gain in -8.5f..9.0f)
         }
+    }
+
+    @Test
+    fun `stereo reverb dsp generates audible bounded tail after impulse`() {
+        val dsp = StereoReverbDsp(44100)
+        val buffer = ShortArray(4000)
+        buffer[0] = 20000
+        buffer[1] = 20000
+
+        dsp.processStereoInPlace(buffer, buffer.size, reverbPercent = 85)
+
+        val tailEnergy = buffer.drop(1000).sumOf { abs(it.toInt()) }
+        assertTrue("Expected audible stereo reverb tail after impulse", tailEnergy > 5000)
+    }
+
+    @Test
+    fun `pcm speed resampler stretches slowed audio cleanly`() {
+        val resampler = StereoReverbDsp.PcmSpeedResampler()
+        val inFrames = 512
+        val input = ShortArray(inFrames * 2) { idx -> if (idx % 4 < 2) 12000 else -12000 }
+        val output = ShortArray(inFrames * 8)
+
+        val outSamples = resampler.resample(input, inFrames, speed = 0.5f, outBuffer = output)
+        assertTrue("0.5x speed should produce roughly 2x stereo frames", outSamples > inFrames * 3)
+    }
+
+    @Test
+    fun `playlist repeat mode cycles all one off and song normalizer cleans tags`() {
+        assertEquals(PlaylistRepeatMode.ONE, PlaylistRepeatMode.ALL.next())
+        assertEquals(PlaylistRepeatMode.OFF, PlaylistRepeatMode.ONE.next())
+        assertEquals(PlaylistRepeatMode.ALL, PlaylistRepeatMode.OFF.next())
+        assertEquals("tamally maak", LocalMusicScanner.normalize("Tamally Maak (Official Audio) [HD]"))
     }
 }

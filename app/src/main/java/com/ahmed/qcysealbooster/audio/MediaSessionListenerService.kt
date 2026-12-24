@@ -192,6 +192,13 @@ class MediaSessionListenerService : NotificationListenerService() {
             if (isPlaying) ctrl.transportControls.pause() else ctrl.transportControls.play()
         }
 
+        fun pauseIfPlaying() {
+            val ctrl = instance?.trackedController ?: return
+            if (ctrl.playbackState?.state == PlaybackState.STATE_PLAYING) {
+                ctrl.transportControls.pause()
+            }
+        }
+
         fun skipNext() {
             instance?.trackedController?.transportControls?.skipToNext()
         }
