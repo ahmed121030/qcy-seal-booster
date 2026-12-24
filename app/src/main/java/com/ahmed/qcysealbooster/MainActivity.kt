@@ -15,6 +15,7 @@ import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.ArrayAdapter
@@ -48,6 +49,7 @@ import com.ahmed.qcysealbooster.model.BoostSettings
 import com.ahmed.qcysealbooster.model.LocalAudioTrack
 import com.ahmed.qcysealbooster.model.LocalPlaylist
 import com.ahmed.qcysealbooster.model.PlaylistRepeatMode
+import com.ahmed.qcysealbooster.ui.GlassRenderData
 import com.ahmed.qcysealbooster.ui.LiquidPillSlider
 import com.ahmed.qcysealbooster.ui.ParallelGlassCoordinator
 import com.ahmed.qcysealbooster.ui.SliderEffectStyle
@@ -82,6 +84,11 @@ class MainActivity : AppCompatActivity() {
     private val visRect = Rect()
     private var activeVisibleGlassCount = 0
     private var totalGlassCount = 0
+    private val glQuadScratch = FloatArray(GlassRenderData.MAX_GLASS_QUADS * GlassRenderData.STRIDE)
+    private val glStageLoc = IntArray(2)
+    private val glViewLoc = IntArray(2)
+    private val glClipLoc = IntArray(2)
+    private var preDrawListener: ViewTreeObserver.OnPreDrawListener? = null
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -150,17 +157,33 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_REFRESH_STATUS)
         refreshBackgroundAndLibrary()
-        binding.liquidBackdrop.setWindowPaused(false)
+        val usingGl = isUsingGlPipeline()
+        binding.liquidBackdrop.setWindowPaused(usingGl)
+        binding.glGlassStage.setWindowPaused(!usingGl)
         binding.boostMeter.setWindowPaused(false)
         pillSliders.forEach { it.setWindowPaused(false) }
-        binding.scrollRoot.post { updateVisibleGlassViewport() }
+        binding.scrollRoot.post {
+            updateVisibleGlassViewport()
+            if (usingGl) syncGlGlassQuads()
+        }
     }
 
     override fun onPause() {
         binding.liquidBackdrop.setWindowPaused(true)
+        binding.glGlassStage.setWindowPaused(true)
         binding.boostMeter.setWindowPaused(true)
         pillSliders.forEach { it.setWindowPaused(true) }
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        preDrawListener?.let { listener ->
+            if (binding.rootStage.viewTreeObserver.isAlive) {
+                binding.rootStage.viewTreeObserver.removeOnPreDrawListener(listener)
+            }
+        }
+        preDrawListener = null
+        super.onDestroy()
     }
 
     private fun refreshBackgroundAndLibrary() {
@@ -323,10 +346,26 @@ class MainActivity : AppCompatActivity() {
         binding.optionsGlassGroup.backdropSource = binding.liquidBackdrop
         binding.optionsGlassGroup.enableDynamicBackground = true
 
-        binding.scrollRoot.setOnScrollChangeListener { _, _, _, _, _ ->
+        binding.scrollRoot.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            if (isUsingGlPipeline()) {
+                binding.glGlassStage.setScrollOffsetPx(scrollY)
+                syncGlGlassQuads()
+            }
             updateVisibleGlassViewport()
         }
-        binding.scrollRoot.post { updateVisibleGlassViewport() }
+        val listener = ViewTreeObserver.OnPreDrawListener {
+            if (isUsingGlPipeline()) {
+                binding.glGlassStage.setScrollOffsetPx(binding.scrollRoot.scrollY)
+                syncGlGlassQuads()
+            }
+            true
+        }
+        preDrawListener = listener
+        binding.rootStage.viewTreeObserver.addOnPreDrawListener(listener)
+        binding.scrollRoot.post {
+            updateVisibleGlassViewport()
+            if (isUsingGlPipeline()) syncGlGlassQuads()
+        }
 
         binding.scrollEdgeTop.edge = ScrollEdgeBlurView.Edge.TOP
         binding.scrollEdgeTop.maxBlurRadius = 46f
@@ -336,6 +375,11 @@ class MainActivity : AppCompatActivity() {
         binding.scrollEdgeBottom.maxBlurRadius = 46f
         binding.scrollEdgeBottom.bindScrollView(binding.scrollRoot)
     }
+
+    private fun isUsingGlPipeline(
+        glassEnabled: Boolean = BoostRepository.settings.value.liquidGlassEnabled
+    ): Boolean = GlassRenderData.resolvePipelineMode(Build.VERSION.SDK_INT, glassEnabled) ==
+        GlassRenderData.PipelineMode.OPENGL_ES_20
 
     private fun isViewInViewport(view: View): Boolean =
         view.visibility == View.VISIBLE && view.isShown && view.getGlobalVisibleRect(visRect)
@@ -348,30 +392,35 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateVisibleGlassViewport() {
-        val glassEnabled = BoostRepository.settings.value.liquidGlassEnabled
+        val pipelineMode = GlassRenderData.resolvePipelineMode(
+            Build.VERSION.SDK_INT,
+            BoostRepository.settings.value.liquidGlassEnabled
+        )
+        val useNativeDynamic = pipelineMode == GlassRenderData.PipelineMode.NATIVE_AGSL_33
+        val glassActive = pipelineMode != GlassRenderData.PipelineMode.LITE_OPAQUE
         var activeCount = 0
         var total = 0
 
         val allGlass = glassPanels + sliderGlasses + glassButtons + optionItems
         for (gv in allGlass) {
             total++
-            val dynamic = glassEnabled && isViewInViewport(gv)
-            if (dynamic) activeCount++
-            setGlassDynamicIfChanged(gv, dynamic)
+            val visible = glassActive && isViewInViewport(gv)
+            if (visible) activeCount++
+            setGlassDynamicIfChanged(gv, useNativeDynamic && visible)
         }
-        binding.chipGroupPresets.enableDynamicBackground = glassEnabled && isViewInViewport(binding.chipGroupPresets)
-        binding.chipGroupLocalSongs.enableDynamicBackground = glassEnabled && isViewInViewport(binding.chipGroupLocalSongs)
-        binding.chipGroupPlaylists.enableDynamicBackground = glassEnabled && isViewInViewport(binding.chipGroupPlaylists)
-        binding.optionsGlassGroup.enableDynamicBackground = glassEnabled && isViewInViewport(binding.optionsGlassGroup)
+        binding.chipGroupPresets.enableDynamicBackground = useNativeDynamic && isViewInViewport(binding.chipGroupPresets)
+        binding.chipGroupLocalSongs.enableDynamicBackground = useNativeDynamic && isViewInViewport(binding.chipGroupLocalSongs)
+        binding.chipGroupPlaylists.enableDynamicBackground = useNativeDynamic && isViewInViewport(binding.chipGroupPlaylists)
+        binding.optionsGlassGroup.enableDynamicBackground = useNativeDynamic && isViewInViewport(binding.optionsGlassGroup)
 
         listOf(binding.chipGroupPresets, binding.chipGroupLocalSongs, binding.chipGroupPlaylists).forEach { group ->
-            val groupVisible = glassEnabled && isViewInViewport(group)
+            val groupVisible = glassActive && isViewInViewport(group)
             for (i in 0 until group.childCount) {
                 val chip = group.getChildAt(i) as? LiquidGlassChip ?: continue
                 total++
-                val dynamic = groupVisible && isViewInViewport(chip)
-                if (dynamic) activeCount++
-                setGlassDynamicIfChanged(chip, dynamic)
+                val visible = groupVisible && isViewInViewport(chip)
+                if (visible) activeCount++
+                setGlassDynamicIfChanged(chip, useNativeDynamic && visible)
             }
         }
 
@@ -387,45 +436,206 @@ class MainActivity : AppCompatActivity() {
         if (lastAppliedGlassEnabled == enabled) return
         lastAppliedGlassEnabled = enabled
 
-        val mode = if (enabled) GlassAccessibilityMode.FORCE_FULL else GlassAccessibilityMode.FORCE_OPAQUE
-        glassPanels.forEach {
-            it.accessibilityMode = mode
-            it.useHardwareBlurWhenPossible = enabled
-            it.useShaderPipeline = enabled
-            it.enableSensorHighlight = enabled
+        val pipelineMode = GlassRenderData.resolvePipelineMode(Build.VERSION.SDK_INT, enabled)
+        val useGl = pipelineMode == GlassRenderData.PipelineMode.OPENGL_ES_20
+        val useNativeAgsl = pipelineMode == GlassRenderData.PipelineMode.NATIVE_AGSL_33
+
+        if (useGl) {
+            binding.liquidBackdrop.visibility = View.GONE
+            binding.liquidBackdrop.setWindowPaused(true)
+            binding.glGlassStage.visibility = View.VISIBLE
+            binding.glGlassStage.setStageEnabled(true)
+            binding.glGlassStage.setWindowPaused(false)
+        } else {
+            binding.glGlassStage.setStageEnabled(false)
+            binding.glGlassStage.setWindowPaused(true)
+            binding.glGlassStage.visibility = View.GONE
+            binding.liquidBackdrop.visibility = View.VISIBLE
+            binding.liquidBackdrop.setWindowPaused(false)
         }
-        sliderGlasses.forEach {
-            it.accessibilityMode = mode
-            it.useHardwareBlurWhenPossible = enabled
-            it.useShaderPipeline = enabled
-        }
-        glassButtons.forEach {
-            it.accessibilityMode = mode
-            it.useHardwareBlurWhenPossible = enabled
-            it.useShaderPipeline = enabled
-            it.enableSensorHighlight = enabled
-        }
-        optionItems.forEach {
-            it.accessibilityMode = mode
-            it.useHardwareBlurWhenPossible = enabled
-            it.useShaderPipeline = enabled
-            it.enableSensorHighlight = enabled
-        }
+
+        glassPanels.forEach { configureGlassViewForMode(it, pipelineMode, enableHighlight = true) }
+        sliderGlasses.forEach { configureGlassViewForMode(it, pipelineMode, enableHighlight = false) }
+        glassButtons.forEach { configureGlassViewForMode(it, pipelineMode, enableHighlight = true) }
+        optionItems.forEach { configureGlassViewForMode(it, pipelineMode, enableHighlight = true) }
 
         listOf(binding.chipGroupPresets, binding.chipGroupLocalSongs, binding.chipGroupPlaylists).forEach { group ->
             for (i in 0 until group.childCount) {
-                (group.getChildAt(i) as? LiquidGlassChip)?.apply {
-                    accessibilityMode = mode
-                    useHardwareBlurWhenPossible = enabled
-                    useShaderPipeline = enabled
+                (group.getChildAt(i) as? LiquidGlassChip)?.let { chip ->
+                    configureChipForMode(chip, pipelineMode)
                 }
             }
         }
 
         pillSliders.forEach { it.lowPowerMode = !enabled }
-        binding.scrollEdgeTop.visibility = if (enabled) View.VISIBLE else View.GONE
-        binding.scrollEdgeBottom.visibility = if (enabled) View.VISIBLE else View.GONE
+        binding.scrollEdgeTop.visibility = if (useNativeAgsl) View.VISIBLE else View.GONE
+        binding.scrollEdgeBottom.visibility = if (useNativeAgsl) View.VISIBLE else View.GONE
         updateVisibleGlassViewport()
+        if (useGl) {
+            syncGlGlassQuads()
+        }
+    }
+
+    private fun configureGlassViewForMode(
+        view: LiquidGlassView,
+        mode: GlassRenderData.PipelineMode,
+        enableHighlight: Boolean
+    ) {
+        when (mode) {
+            GlassRenderData.PipelineMode.OPENGL_ES_20 -> {
+                // GPU OpenGL ES draws glass lens + blur + dispersion; skip QWEA0 CPU fallback & per-view offscreen FBOs.
+                view.accessibilityMode = GlassAccessibilityMode.FORCE_OPAQUE
+                view.useHardwareBlurWhenPossible = false
+                view.useShaderPipeline = false
+                view.enableDynamicBackground = false
+                view.enableBackdropBlur = false
+                view.enableChromaticDispersion = false
+                view.enableSensorHighlight = false
+                view.setWillNotDraw(true)
+                view.setLayerType(View.LAYER_TYPE_NONE, null)
+            }
+            GlassRenderData.PipelineMode.NATIVE_AGSL_33 -> {
+                view.setWillNotDraw(false)
+                view.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                view.accessibilityMode = GlassAccessibilityMode.FORCE_FULL
+                view.useHardwareBlurWhenPossible = true
+                view.useShaderPipeline = true
+                view.enableBackdropBlur = true
+                view.enableChromaticDispersion = true
+                view.enableSensorHighlight = enableHighlight
+            }
+            GlassRenderData.PipelineMode.LITE_OPAQUE -> {
+                view.setWillNotDraw(false)
+                view.setLayerType(View.LAYER_TYPE_NONE, null)
+                view.accessibilityMode = GlassAccessibilityMode.FORCE_OPAQUE
+                view.useHardwareBlurWhenPossible = false
+                view.useShaderPipeline = false
+                view.enableDynamicBackground = false
+                view.enableSensorHighlight = false
+            }
+        }
+        view.invalidate()
+    }
+
+    private fun configureChipForMode(
+        chip: LiquidGlassChip,
+        mode: GlassRenderData.PipelineMode
+    ) {
+        chip.backdropSource = binding.liquidBackdrop
+        configureGlassViewForMode(chip, mode, enableHighlight = true)
+    }
+
+    private fun syncGlGlassQuads() {
+        val stage = binding.glGlassStage
+        val stageW = stage.width.toFloat()
+        val stageH = stage.height.toFloat()
+        if (stageW <= 1f || stageH <= 1f) return
+
+        stage.getLocationInWindow(glStageLoc)
+        var count = 0
+
+        // Layer 0: Base cards & merged setting list panels (painter's order bottom)
+        for (panel in glassPanels) {
+            count = appendGlassViewQuad(panel, count, stageW, stageH, clipLeft = -24f, clipRight = stageW + 24f)
+        }
+        for (item in optionItems) {
+            count = appendGlassViewQuad(item, count, stageW, stageH, clipLeft = -24f, clipRight = stageW + 24f)
+        }
+
+        // Layer 1: Nested capsule sliders, buttons, and chips rendered on top of cards
+        for (sg in sliderGlasses) {
+            count = appendGlassViewQuad(sg, count, stageW, stageH, clipLeft = -24f, clipRight = stageW + 24f)
+        }
+        for (btn in glassButtons) {
+            count = appendGlassViewQuad(btn, count, stageW, stageH, clipLeft = -24f, clipRight = stageW + 24f)
+        }
+        count = appendChipGroupQuads(binding.chipGroupPlaylists, count, stageW, stageH)
+        count = appendChipGroupQuads(binding.chipGroupPresets, count, stageW, stageH)
+        count = appendChipGroupQuads(binding.chipGroupLocalSongs, count, stageW, stageH)
+
+        stage.updateGlassQuads(glQuadScratch, count)
+    }
+
+    private fun appendChipGroupQuads(group: View, startCount: Int, stageW: Float, stageH: Float): Int {
+        val parentGroup = group as? android.view.ViewGroup ?: return startCount
+        if (parentGroup.visibility != View.VISIBLE || !parentGroup.isShown) return startCount
+        val clipView = (parentGroup.parent as? View)?.takeIf { it.id == R.id.scrollLocalSongs } ?: parentGroup
+        clipView.getLocationInWindow(glClipLoc)
+        val clipL = (glClipLoc[0] - glStageLoc[0]).toFloat()
+        val clipR = clipL + clipView.width.toFloat()
+
+        var count = startCount
+        for (i in 0 until parentGroup.childCount) {
+            val chip = parentGroup.getChildAt(i) as? LiquidGlassChip ?: continue
+            val tint = if (chip.isChecked) chip.checkedTint else chip.glassTint
+            count = appendGlassViewQuad(
+                view = chip,
+                count = count,
+                stageW = stageW,
+                stageH = stageH,
+                clipLeft = clipL,
+                clipRight = clipR,
+                tintOverride = tint
+            )
+        }
+        return count
+    }
+
+    private fun appendGlassViewQuad(
+        view: View,
+        count: Int,
+        stageW: Float,
+        stageH: Float,
+        clipLeft: Float,
+        clipRight: Float,
+        tintOverride: Int? = null
+    ): Int {
+        if (count >= GlassRenderData.MAX_GLASS_QUADS) return count
+        if (view.visibility != View.VISIBLE || !view.isShown) return count
+        val w = view.width.toFloat() * view.scaleX
+        val h = view.height.toFloat() * view.scaleY
+        if (w <= 1f || h <= 1f) return count
+        val alpha = effectiveAlpha(view)
+        if (alpha <= 0.01f) return count
+
+        view.getLocationInWindow(glViewLoc)
+        val left = (glViewLoc[0] - glStageLoc[0]).toFloat()
+        val top = (glViewLoc[1] - glStageLoc[1]).toFloat()
+        val right = left + w
+        val bottom = top + h
+        if (bottom < -24f || top > stageH + 24f) return count
+        if (right <= clipLeft || left >= clipRight || left > stageW + 24f || right < -24f) return count
+
+        val gv = view as? LiquidGlassView ?: return count
+        val tint = tintOverride ?: gv.glassTint
+        val wrote = GlassRenderData.writeQuad(
+            out = glQuadScratch,
+            quadIndex = count,
+            left = left.coerceAtLeast(clipLeft - 2f),
+            top = top,
+            right = right.coerceAtMost(clipRight + 2f),
+            bottom = bottom,
+            radTl = gv.cornerRadiusTopLeft * view.scaleX,
+            radTr = gv.cornerRadiusTopRight * view.scaleX,
+            radBr = gv.cornerRadiusBottomRight * view.scaleX,
+            radBl = gv.cornerRadiusBottomLeft * view.scaleX,
+            tintColorArgb = tint,
+            bevelPx = gv.bevelWidth,
+            refractPx = gv.refractionHeight,
+            dispersion = gv.dispersionStrength,
+            alpha = alpha
+        )
+        return if (wrote) count + 1 else count
+    }
+
+    private fun effectiveAlpha(view: View): Float {
+        var cur: View? = view
+        var a = 1f
+        while (cur != null && cur.id != R.id.rootStage) {
+            a *= cur.alpha
+            cur = cur.parent as? View
+        }
+        return a.coerceIn(0f, 1f)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -881,6 +1091,11 @@ class MainActivity : AppCompatActivity() {
                 s.amoledMode,
                 lowPower = !s.liquidGlassEnabled
             )
+            binding.glGlassStage.setVisualState(
+                s.masterEnabled,
+                maxOf(s.bassSlamPercent, s.oceanDepthPercent),
+                s.amoledMode
+            )
             binding.boostMeter.setMeterState(
                 s.boostPercent,
                 s.bassSlamPercent,
@@ -953,12 +1168,14 @@ class MainActivity : AppCompatActivity() {
             binding.tvBgSongArtist.text = "هيعرف اسم الأغنية وصورتها من Spotify / YouTube لوحده"
             binding.ivAlbumArt.setImageResource(R.drawable.ic_headphones_boost)
             binding.liquidBackdrop.setAlbumArt(null)
+            binding.glGlassStage.setAlbumArt(null)
         } else if (np.title.isBlank()) {
             binding.tvBgAppBadge.text = "AUTO DETECTOR READY • LISTENING"
             binding.tvBgSongTitle.text = "شغّل أي أغنية في الخلفية..."
             binding.tvBgSongArtist.text = "هتظهر هنا تلقائياً بصورتها وتحكمها"
             binding.ivAlbumArt.setImageResource(R.drawable.ic_headphones_boost)
             binding.liquidBackdrop.setAlbumArt(null)
+            binding.glGlassStage.setAlbumArt(null)
         } else {
             val playIcon = if (np.isPlaying) "▶ PLAYING" else "⏸ PAUSED"
             binding.tvBgAppBadge.text = "${np.appLabel.uppercase()} • $playIcon"
@@ -968,9 +1185,11 @@ class MainActivity : AppCompatActivity() {
             if (np.albumArt != null) {
                 binding.ivAlbumArt.setImageBitmap(np.albumArt)
                 binding.liquidBackdrop.setAlbumArt(np.albumArt)
+                binding.glGlassStage.setAlbumArt(np.albumArt)
             } else {
                 binding.ivAlbumArt.setImageResource(R.drawable.ic_headphones_boost)
                 binding.liquidBackdrop.setAlbumArt(null)
+                binding.glGlassStage.setAlbumArt(null)
             }
         }
 
@@ -1001,10 +1220,16 @@ class MainActivity : AppCompatActivity() {
         binding.btnPlayTest.text = if (r.testAudioPlaying) "Stop" else "Play Track"
 
         val diagText = buildString {
-            val gpuState = if (binding.liquidBackdrop.isHardwareAccelerated && BoostRepository.settings.value.liquidGlassEnabled) {
-                "GPU AGSL + ${ParallelGlassCoordinator.cpuCoreCount}-Core CPU Pool"
-            } else {
-                "Lite Performance Mode"
+            val pipelineMode = GlassRenderData.resolvePipelineMode(
+                Build.VERSION.SDK_INT,
+                BoostRepository.settings.value.liquidGlassEnabled
+            )
+            val gpuState = when (pipelineMode) {
+                GlassRenderData.PipelineMode.LITE_OPAQUE -> "Lite Performance Mode"
+                GlassRenderData.PipelineMode.NATIVE_AGSL_33 ->
+                    "GPU AGSL + ${ParallelGlassCoordinator.cpuCoreCount}-Core CPU Pool"
+                GlassRenderData.PipelineMode.OPENGL_ES_20 ->
+                    "OpenGL ES GPU (${binding.glGlassStage.glRendererName}) + ${ParallelGlassCoordinator.cpuCoreCount}-Core CPU Pool"
             }
             appendLine("Render: $gpuState | Visible Glass: $activeVisibleGlassCount/$totalGlassCount")
             appendLine("Service: ${if (r.serviceRunning) "Running" else "Standby"} | Media Vol: ${r.mediaVolumePercent}%")
@@ -1096,8 +1321,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderPlaylistChips(r: BoostRuntimeStatus) {
-        val glassOn = BoostRepository.settings.value.liquidGlassEnabled
-        val mode = if (glassOn) GlassAccessibilityMode.FORCE_FULL else GlassAccessibilityMode.FORCE_OPAQUE
+        val pipelineMode = GlassRenderData.resolvePipelineMode(
+            Build.VERSION.SDK_INT,
+            BoostRepository.settings.value.liquidGlassEnabled
+        )
         binding.chipGroupPlaylists.removeAllViews()
 
         val allEntries = listOf(LocalPlaylist(LocalPlaylist.ALL_SONGS_ID, "All Phone Songs", emptyList())) + r.playlists
@@ -1112,10 +1339,7 @@ class MainActivity : AppCompatActivity() {
                 refractionHeight = 22f
                 dispersionStrength = 0.24f
                 checkedTint = if (pl.id == LocalPlaylist.ALL_SONGS_ID) 0x7700B8D4 else 0x771DB954
-                backdropSource = binding.liquidBackdrop
-                accessibilityMode = mode
-                useShaderPipeline = glassOn
-                enableDynamicBackground = glassOn
+                configureChipForMode(this, pipelineMode)
                 setOnClickListener {
                     BoostRepository.updateRuntime { it.copy(selectedPlaylistId = pl.id) }
                 }
@@ -1254,8 +1478,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderLocalSongChips(tracks: List<LocalAudioTrack>) {
-        val glassOn = BoostRepository.settings.value.liquidGlassEnabled
-        val mode = if (glassOn) GlassAccessibilityMode.FORCE_FULL else GlassAccessibilityMode.FORCE_OPAQUE
+        val pipelineMode = GlassRenderData.resolvePipelineMode(
+            Build.VERSION.SDK_INT,
+            BoostRepository.settings.value.liquidGlassEnabled
+        )
         binding.chipGroupLocalSongs.removeAllViews()
         tracks.forEach { track ->
             val chip = LiquidGlassChip(this).apply {
@@ -1271,10 +1497,7 @@ class MainActivity : AppCompatActivity() {
                 refractionHeight = 24f
                 dispersionStrength = 0.28f
                 checkedTint = 0x776D4AFF
-                backdropSource = binding.liquidBackdrop
-                accessibilityMode = mode
-                useShaderPipeline = glassOn
-                enableDynamicBackground = glassOn
+                configureChipForMode(this, pipelineMode)
                 setOnClickListener {
                     BoostForegroundService.playQueueTrack(
                         this@MainActivity,

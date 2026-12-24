@@ -14,6 +14,13 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- Android 9-12 (incl. Android 11 / API 30) Full Hardware OpenGL ES 2.0/3.0 GPU Stage -->
+    <com.ahmed.qcysealbooster.ui.GlLiquidGlassStageView
+        android:id="@+id/glGlassStage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
     <androidx.core.widget.NestedScrollView
         android:id="@+id/scrollRoot"
         android:layout_width="match_parent"

@@ -3,7 +3,9 @@ package com.ahmed.qcysealbooster.ui
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.sin
 
 /**
  * Shared multi-core CPU worker pool distributing Liquid Glass backdrop physics, particle math,
@@ -49,5 +51,37 @@ object ParallelGlassCoordinator {
             }
         }
         latch.await()
+    }
+
+    /**
+     * Submits a background compute task only when no prior run for [inFlight] is active.
+     */
+    fun submitIfIdle(inFlight: AtomicBoolean, block: () -> Unit) {
+        if (!inFlight.compareAndSet(false, true)) return
+        workerPool.execute {
+            try {
+                block()
+            } finally {
+                inFlight.set(false)
+            }
+        }
+    }
+
+    /**
+     * Computes sine wave Y samples off Core #0 into [outY].
+     */
+    fun computeSineWaveY(
+        pointCount: Int,
+        stepX: Float,
+        baseY: Float,
+        amp: Float,
+        freq: Float,
+        phase: Float,
+        outY: FloatArray
+    ) {
+        val safeCount = minOf(pointCount, outY.size)
+        for (i in 0 until safeCount) {
+            outY[i] = baseY + sin(i * stepX * freq + phase) * amp
+        }
     }
 }

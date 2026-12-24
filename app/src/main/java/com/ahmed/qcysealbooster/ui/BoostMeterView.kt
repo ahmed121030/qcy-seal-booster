@@ -14,6 +14,7 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
 import android.view.animation.LinearInterpolator
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.cos
@@ -40,12 +41,20 @@ class BoostMeterView @JvmOverloads constructor(
     private var lowPowerMode: Boolean = false
     private var windowPaused: Boolean = false
     var isViewportVisible: Boolean = true
+        set(value) {
+            if (field != value) {
+                field = value
+                syncTickerState()
+                if (value) invalidate()
+            }
+        }
     private var timeSec: Float = 0f
 
     private val arcRect = RectF()
     private var cachedShaderRadius = -1f
     private val tickCoordsBuffers = arrayOf(FloatArray(TICK_COUNT * 4), FloatArray(TICK_COUNT * 4))
     private val frontTickIdx = AtomicInteger(0)
+    private val computingTicks = AtomicBoolean(false)
     @Volatile private var ticksReady = false
 
     private val glassOrbPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -112,13 +121,18 @@ class BoostMeterView @JvmOverloads constructor(
         }
     }
 
+    private fun syncTickerState() {
+        val shouldRun = !lowPowerMode && !windowPaused && isViewportVisible && isAttachedToWindow
+        if (shouldRun) {
+            if (!ticker.isStarted) ticker.start()
+        } else {
+            if (ticker.isStarted) ticker.cancel()
+        }
+    }
+
     fun setWindowPaused(paused: Boolean) {
         windowPaused = paused
-        if (paused) {
-            ticker.cancel()
-        } else if (!lowPowerMode && isAttachedToWindow && !ticker.isStarted) {
-            ticker.start()
-        }
+        syncTickerState()
     }
 
     private fun dispatchSpectrumTickJob() {
@@ -137,7 +151,7 @@ class BoostMeterView @JvmOverloads constructor(
         val d3 = dp(3f)
         val d11 = dp(11f)
 
-        ParallelGlassCoordinator.workerPool.execute {
+        ParallelGlassCoordinator.submitIfIdle(computingTicks) {
             val writeSlot = frontTickIdx.get() xor 1
             val out = tickCoordsBuffers[writeSlot]
             ParallelGlassCoordinator.parallelRange(TICK_COUNT) { i ->
@@ -179,16 +193,14 @@ class BoostMeterView @JvmOverloads constructor(
         this.lowPowerMode = lowPower
         if (lowPower) {
             animatedBoost = targetBoostPercent.toFloat()
-            ticker.cancel()
-        } else if (isAttachedToWindow && !ticker.isStarted) {
-            ticker.start()
         }
+        syncTickerState()
         invalidate()
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (!lowPowerMode && !ticker.isStarted) ticker.start()
+        syncTickerState()
     }
 
     override fun onDetachedFromWindow() {

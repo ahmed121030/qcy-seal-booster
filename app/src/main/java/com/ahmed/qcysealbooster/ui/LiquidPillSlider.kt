@@ -17,6 +17,8 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.LinearInterpolator
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -62,10 +64,8 @@ class LiquidPillSlider @JvmOverloads constructor(
                 field = value
                 if (value) {
                     visualValue = this.value
-                    ticker.cancel()
-                } else if (isAttachedToWindow && !windowPaused && !ticker.isStarted) {
-                    ticker.start()
                 }
+                syncTickerState()
                 invalidate()
             }
         }
@@ -73,10 +73,19 @@ class LiquidPillSlider @JvmOverloads constructor(
         set(value) {
             if (field != value) {
                 field = value
+                syncTickerState()
                 if (value) invalidate()
             }
         }
     private var windowPaused: Boolean = false
+
+    private val waveComputing = AtomicBoolean(false)
+    private val frontWaveSlot = AtomicInteger(0)
+    private val wavePrimaryBufs = arrayOf(FloatArray(MAX_WAVE_POINTS), FloatArray(MAX_WAVE_POINTS))
+    private val waveSecondaryBufs = arrayOf(FloatArray(MAX_WAVE_POINTS), FloatArray(MAX_WAVE_POINTS))
+    private val wavePointCounts = IntArray(2)
+    private var waveStepPx = 10f
+    @Volatile private var waveCacheReady = false
 
     var value: Float = 50f
         set(v) {
@@ -160,16 +169,74 @@ class LiquidPillSlider @JvmOverloads constructor(
             val targetEnergy = if (isDragging) 1f else 0f
             dragEnergy += (targetEnergy - dragEnergy) * 0.18f
             waveAgitation *= 0.92f
+            dispatchWorkerWaveIfNeeded()
             invalidate()
+        }
+    }
+
+    private fun syncTickerState() {
+        val shouldRun = !lowPowerMode && !windowPaused && isViewportVisible && isAttachedToWindow
+        if (shouldRun) {
+            if (!ticker.isStarted) ticker.start()
+        } else {
+            if (ticker.isStarted) ticker.cancel()
         }
     }
 
     fun setWindowPaused(paused: Boolean) {
         windowPaused = paused
-        if (paused) {
-            ticker.cancel()
-        } else if (!lowPowerMode && isAttachedToWindow && !ticker.isStarted) {
-            ticker.start()
+        syncTickerState()
+    }
+
+    private fun dispatchWorkerWaveIfNeeded() {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        if (effectStyle != SliderEffectStyle.OCEAN_WAVES &&
+            effectStyle != SliderEffectStyle.BASS_PULSE &&
+            effectStyle != SliderEffectStyle.SPATIAL_ORBIT
+        ) return
+
+        val span = (valueTo - valueFrom).coerceAtLeast(0.001f)
+        val frac = ((visualValue - valueFrom) / span).coerceIn(0f, 1f)
+        val fillRight = (w * frac).coerceAtLeast(if (frac > 0.01f) h * 0.65f else 0f)
+        if (fillRight <= 1f) return
+
+        val step = if (effectStyle == SliderEffectStyle.OCEAN_WAVES) 10f else 8f
+        val count = ((fillRight / step).toInt() + 2).coerceIn(2, MAX_WAVE_POINTS)
+        val snapStyle = effectStyle
+        val snapTime = animTime
+        val snapAgit = waveAgitation
+        val snapDrag = dragEnergy
+
+        ParallelGlassCoordinator.submitIfIdle(waveComputing) {
+            val writeSlot = frontWaveSlot.get() xor 1
+            val primary = wavePrimaryBufs[writeSlot]
+            val secondary = waveSecondaryBufs[writeSlot]
+            when (snapStyle) {
+                SliderEffectStyle.OCEAN_WAVES -> {
+                    val amp = dp(3.5f) + (snapAgit * dp(3.5f)) + (snapDrag * dp(2.0f))
+                    val speed = snapTime * (2.6f + snapAgit * 1.8f)
+                    ParallelGlassCoordinator.computeSineWaveY(count, step, h * 0.44f, amp * 0.85f, 0.026f, -speed * 0.8f, primary)
+                    ParallelGlassCoordinator.computeSineWaveY(count, step, h * 0.54f, amp, 0.036f, speed, secondary)
+                }
+                SliderEffectStyle.BASS_PULSE -> {
+                    val cy = h * 0.5f
+                    val subAmp = (dp(2.2f) + frac * dp(3.2f) + snapAgit * dp(2.5f)) * sin(snapTime * 4f)
+                    ParallelGlassCoordinator.computeSineWaveY(count, step, cy, subAmp, 0.05f, -snapTime * 6f, primary)
+                }
+                SliderEffectStyle.SPATIAL_ORBIT -> {
+                    val cy = h * 0.5f
+                    val amp = dp(4.5f) + frac * dp(3.5f) + snapAgit * dp(2.0f)
+                    ParallelGlassCoordinator.computeSineWaveY(count, step, cy, amp, 0.032f, snapTime * 3.4f, primary)
+                    ParallelGlassCoordinator.computeSineWaveY(count, step, cy, amp, 0.032f, snapTime * 3.4f + PI.toFloat(), secondary)
+                }
+                else -> Unit
+            }
+            waveStepPx = step
+            wavePointCounts[writeSlot] = count
+            frontWaveSlot.set(writeSlot)
+            waveCacheReady = true
         }
     }
 
@@ -203,7 +270,7 @@ class LiquidPillSlider @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (!lowPowerMode && !ticker.isStarted) ticker.start()
+        syncTickerState()
     }
 
     override fun onDetachedFromWindow() {
@@ -378,14 +445,21 @@ class LiquidPillSlider @JvmOverloads constructor(
         val amp = dp(3.5f) + (waveAgitation * dp(3.5f)) + (dragEnergy * dp(2.0f))
         val speed = animTime * (2.6f + waveAgitation * 1.8f)
 
-        drawLiquidWaveLayer(
-            canvas, fillRight, h, h * 0.44f, amp * 0.85f, 0.026f, -speed * 0.8f,
-            Color.argb(65, 160, 245, 255)
-        )
-        drawLiquidWaveLayer(
-            canvas, fillRight, h, h * 0.54f, amp, 0.036f, speed,
-            Color.argb(95, 255, 255, 255)
-        )
+        val slot = frontWaveSlot.get()
+        val cachedCount = wavePointCounts[slot]
+        if (waveCacheReady && cachedCount >= 2 && waveStepPx == 10f) {
+            drawPrecomputedWaveLayer(canvas, h, wavePrimaryBufs[slot], cachedCount, 10f, Color.argb(65, 160, 245, 255))
+            drawPrecomputedWaveLayer(canvas, h, waveSecondaryBufs[slot], cachedCount, 10f, Color.argb(95, 255, 255, 255))
+        } else {
+            drawLiquidWaveLayer(
+                canvas, fillRight, h, h * 0.44f, amp * 0.85f, 0.026f, -speed * 0.8f,
+                Color.argb(65, 160, 245, 255)
+            )
+            drawLiquidWaveLayer(
+                canvas, fillRight, h, h * 0.54f, amp, 0.036f, speed,
+                Color.argb(95, 255, 255, 255)
+            )
+        }
 
         fxPaint.shader = null
         for (i in 0 until 7) {
@@ -397,6 +471,26 @@ class LiquidPillSlider @JvmOverloads constructor(
             fxPaint.color = Color.argb((125 * (1f - rise)).toInt().coerceIn(0, 255), 210, 252, 255)
             canvas.drawCircle(bx, by, r, fxPaint)
         }
+    }
+
+    private fun drawPrecomputedWaveLayer(
+        canvas: Canvas,
+        h: Float,
+        ys: FloatArray,
+        count: Int,
+        step: Float,
+        color: Int
+    ) {
+        wavePath.reset()
+        wavePath.moveTo(0f, h)
+        for (i in 0 until count) {
+            wavePath.lineTo(i * step, ys[i])
+        }
+        wavePath.lineTo((count - 1) * step, h)
+        wavePath.close()
+        fxPaint.shader = null
+        fxPaint.color = color
+        canvas.drawPath(wavePath, fxPaint)
     }
 
     private fun drawLiquidWaveLayer(
@@ -438,12 +532,23 @@ class LiquidPillSlider @JvmOverloads constructor(
             canvas.drawCircle(rx, cy, radius, fxStrokePaint)
         }
         wavePath.reset()
-        var x = 0f
-        val subAmp = dp(2.2f) + frac * dp(3.2f) + waveAgitation * dp(2.5f)
-        while (x <= fillRight) {
-            val y = cy + sin(x * 0.05f - animTime * 6f) * subAmp * sin(animTime * 4f)
-            if (x == 0f) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
-            x += 8f
+        val slot = frontWaveSlot.get()
+        val cachedCount = wavePointCounts[slot]
+        if (waveCacheReady && cachedCount >= 2 && waveStepPx == 8f) {
+            val ys = wavePrimaryBufs[slot]
+            for (i in 0 until cachedCount) {
+                val x = i * 8f
+                if (x > fillRight) break
+                if (i == 0) wavePath.moveTo(x, ys[i]) else wavePath.lineTo(x, ys[i])
+            }
+        } else {
+            var x = 0f
+            val subAmp = dp(2.2f) + frac * dp(3.2f) + waveAgitation * dp(2.5f)
+            while (x <= fillRight) {
+                val y = cy + sin(x * 0.05f - animTime * 6f) * subAmp * sin(animTime * 4f)
+                if (x == 0f) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
+                x += 8f
+            }
         }
         fxStrokePaint.strokeWidth = dp(1.6f)
         fxStrokePaint.color = Color.argb(120, 255, 255, 255)
@@ -479,15 +584,27 @@ class LiquidPillSlider @JvmOverloads constructor(
     private fun drawSpatialOrbitEffect(canvas: Canvas, fillRight: Float, h: Float, frac: Float) {
         val cy = h * 0.5f
         fxStrokePaint.strokeWidth = dp(1.5f)
+        val slot = frontWaveSlot.get()
+        val cachedCount = wavePointCounts[slot]
+        val canUseCached = waveCacheReady && cachedCount >= 2 && waveStepPx == 8f
         for (strand in 0..1) {
             wavePath.reset()
-            var x = 0f
-            val phaseOffset = strand * PI.toFloat()
-            val amp = dp(4.5f) + frac * dp(3.5f) + waveAgitation * dp(2.0f)
-            while (x <= fillRight) {
-                val y = cy + sin(x * 0.032f + animTime * 3.4f + phaseOffset) * amp
-                if (x == 0f) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
-                x += 8f
+            if (canUseCached) {
+                val ys = if (strand == 0) wavePrimaryBufs[slot] else waveSecondaryBufs[slot]
+                for (i in 0 until cachedCount) {
+                    val x = i * 8f
+                    if (x > fillRight) break
+                    if (i == 0) wavePath.moveTo(x, ys[i]) else wavePath.lineTo(x, ys[i])
+                }
+            } else {
+                var x = 0f
+                val phaseOffset = strand * PI.toFloat()
+                val amp = dp(4.5f) + frac * dp(3.5f) + waveAgitation * dp(2.0f)
+                while (x <= fillRight) {
+                    val y = cy + sin(x * 0.032f + animTime * 3.4f + phaseOffset) * amp
+                    if (x == 0f) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
+                    x += 8f
+                }
             }
             fxStrokePaint.color = if (strand == 0) {
                 Color.argb(120, 180, 252, 255)
@@ -548,4 +665,8 @@ class LiquidPillSlider @JvmOverloads constructor(
     }
 
     private fun dp(v: Float): Float = v * resources.displayMetrics.density
+
+    companion object {
+        private const val MAX_WAVE_POINTS = 192
+    }
 }
