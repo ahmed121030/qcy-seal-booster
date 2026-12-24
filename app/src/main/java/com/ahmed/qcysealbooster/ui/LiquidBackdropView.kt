@@ -11,9 +11,8 @@ import android.graphics.Rect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.util.AttributeSet
+import android.view.Choreographer
 import android.view.View
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -74,23 +73,53 @@ class LiquidBackdropView @JvmOverloads constructor(
     @Volatile private var bufH = 0
     private val bufferLock = Any()
 
-    // Pre-allocated particle coordinate arrays populated across parallel CPU cores.
+    // Pre-allocated particle coordinate & grid line arrays populated across parallel CPU cores.
     private val particleX = FloatArray(PARTICLE_COUNT)
     private val particleY = FloatArray(PARTICLE_COUNT)
     private val particleR = FloatArray(PARTICLE_COUNT)
     private val particleColor = IntArray(PARTICLE_COUNT)
+    private val gridLines = FloatArray(MAX_GRID_LINES * 4)
+    private var gridLineFloatCount = 0
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    // Circle centers & radii precomputed once per frame
+    private var ringCx1 = 0f
+    private var ringCy1 = 0f
+    private var ringR1 = 0f
+    private var ringR2 = 0f
+    private var ringCx2 = 0f
+    private var ringCy2 = 0f
+    private var ringR3 = 0f
+
     private var loopActive = false
-    private var startElapsedMs = System.currentTimeMillis()
+    private var startNs = System.nanoTime()
+    private var fpsCount = 0
+    private var fpsWindowStartNs = System.nanoTime()
 
-    private val frameTickRunnable = object : Runnable {
-        override fun run() {
+    @Volatile
+    var liveFps: Int = 0
+        private set
+
+    private val frameCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
             if (!loopActive || lowPowerMode || windowPaused || !isAttachedToWindow) return
-            timeSec = ((System.currentTimeMillis() - startElapsedMs) % 100_000_000L) / 1000f
-            scheduleWorkerFrame()
+            timeSec = ((frameTimeNanos - startNs) % 100_000_000_000L) / 1_000_000_000f
+
+            fpsCount++
+            val elapsed = frameTimeNanos - fpsWindowStartNs
+            if (elapsed >= 1_000_000_000L) {
+                liveFps = ((fpsCount * 1_000_000_000L) / elapsed).toInt().coerceAtLeast(1)
+                fpsCount = 0
+                fpsWindowStartNs = frameTimeNanos
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && agslShader != null) {
+                // Direct HWUI GPU path on Android 13+: zero Bitmap allocation/upload so 120 FPS stays locked.
+                computeOverlayGeometry(width.toFloat(), height.toFloat(), timeSec, resources.displayMetrics.density)
+            } else {
+                scheduleWorkerFrame()
+            }
             invalidate()
-            mainHandler.postDelayed(this, FRAME_INTERVAL_MS)
+            Choreographer.getInstance().postFrameCallback(this)
         }
     }
 
@@ -164,13 +193,59 @@ class LiquidBackdropView @JvmOverloads constructor(
     private fun startLoop() {
         if (loopActive || lowPowerMode || windowPaused || !isAttachedToWindow) return
         loopActive = true
-        mainHandler.removeCallbacks(frameTickRunnable)
-        mainHandler.post(frameTickRunnable)
+        fpsCount = 0
+        fpsWindowStartNs = System.nanoTime()
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        Choreographer.getInstance().postFrameCallback(frameCallback)
     }
 
     private fun stopLoop() {
         loopActive = false
-        mainHandler.removeCallbacks(frameTickRunnable)
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+    }
+
+    private fun computeOverlayGeometry(w: Float, h: Float, t: Float, density: Float) {
+        if (w <= 0f || h <= 0f) return
+        val spacing = 54f * density
+        var idx = 0
+        var y = (t * 14f * density) % spacing
+        while (y < h && idx + 4 <= gridLines.size) {
+            gridLines[idx++] = 0f
+            gridLines[idx++] = y
+            gridLines[idx++] = w
+            gridLines[idx++] = y
+            y += spacing
+        }
+        var x = 0f
+        while (x < w && idx + 4 <= gridLines.size) {
+            gridLines[idx++] = x
+            gridLines[idx++] = 0f
+            gridLines[idx++] = x
+            gridLines[idx++] = h
+            x += spacing
+        }
+        gridLineFloatCount = idx
+
+        ringCx1 = w * (0.26f + 0.10f * sin(t * 0.34f))
+        ringCy1 = h * (0.26f + 0.08f * cos(t * 0.27f))
+        ringR1 = w * 0.38f
+        ringR2 = w * 0.56f
+
+        ringCx2 = w * (0.76f + 0.10f * cos(t * 0.29f))
+        ringCy2 = h * (0.66f + 0.08f * sin(t * 0.31f))
+        ringR3 = w * 0.44f
+
+        for (i in 0 until PARTICLE_COUNT) {
+            particleX[i] = ((i * 0.6180339f) % 1f) * w + sin(t * 0.6f + i) * 18f * density
+            particleY[i] = (((i * 0.381966f + t * 0.022f) % 1f)) * h
+            particleR[i] = (1.6f + (i % 4) * 0.9f) * density
+            val alpha = (135 + (100 * (0.5f + 0.5f * sin(t * 1.6f + i)))).toInt()
+            particleColor[i] = when (i % 3) {
+                0 -> Color.argb(alpha, 100, 244, 255)
+                1 -> Color.argb(alpha, 185, 155, 255)
+                else -> Color.argb(alpha, 255, 140, 195)
+            }
+        }
     }
 
     private fun scheduleWorkerFrame() {
@@ -343,32 +418,77 @@ class LiquidBackdropView @JvmOverloads constructor(
             shader.setFloatUniform("uAmoled", amoledFlag)
             shaderPaint.shader = shader
             canvas.drawRect(0f, 0f, w, h, shaderPaint)
-        } else {
-            canvas.drawColor(if (amoledFlag > 0.5f) Color.BLACK else Color.parseColor("#060913"))
-            drawOrb(
-                canvas,
-                cx = w * (0.28f + 0.16f * sin(timeSec * 0.35f)),
-                cy = h * (0.22f + 0.10f * cos(timeSec * 0.28f)),
-                radius = w * 0.65f,
-                centerColor = Color.argb((125 + energyPulse * 60).toInt(), 0, 212, 255)
-            )
-            drawOrb(
-                canvas,
-                cx = w * (0.78f + 0.14f * cos(timeSec * 0.31f)),
-                cy = h * (0.48f + 0.12f * sin(timeSec * 0.24f)),
-                radius = w * 0.68f,
-                centerColor = Color.argb((130 + energyPulse * 55).toInt(), 118, 74, 255)
-            )
-            drawOrb(
-                canvas,
-                cx = w * (0.36f + 0.18f * sin(timeSec * 0.27f + 1.4f)),
-                cy = h * (0.82f + 0.08f * cos(timeSec * 0.33f)),
-                radius = w * 0.62f,
-                centerColor = Color.argb((110 + energyPulse * 65).toInt(), 255, 59, 127)
-            )
+
+            // Draw album art, grid, orbital rings, and particles directly in HWUI GPU display list
+            // (zero CPU offscreen Bitmap rasterization or upload -> locks 120 FPS smoothly).
+            val amoled = amoledFlag > 0.5f
+            val density = resources.displayMetrics.density
+            val art = albumArtRef.get()
+            if (art != null && !art.isRecycled) {
+                val bw = art.width.toFloat().coerceAtLeast(1f)
+                val bh = art.height.toFloat().coerceAtLeast(1f)
+                val scale = maxOf(w / bw, h / bh)
+                val sw = (w / scale).toInt().coerceAtLeast(1)
+                val sh = (h / scale).toInt().coerceAtLeast(1)
+                val sx = ((bw - sw) / 2f).toInt().coerceAtLeast(0)
+                val sy = ((bh - sh) / 2f).toInt().coerceAtLeast(0)
+                srcRect.set(sx, sy, (sx + sw).coerceAtMost(art.width), (sy + sh).coerceAtMost(art.height))
+                dstRect.set(0, 0, width, height)
+                artPaint.alpha = if (amoled) 140 else 195
+                canvas.drawBitmap(art, srcRect, dstRect, artPaint)
+                artScrimPaint.color = if (amoled) Color.argb(145, 0, 0, 0) else Color.argb(90, 4, 8, 18)
+                canvas.drawRect(0f, 0f, w, h, artScrimPaint)
+            }
+
+            if (gridLineFloatCount == 0 && ringR1 <= 0f) {
+                computeOverlayGeometry(w, h, timeSec, density)
+            }
+
+            gridPaint.strokeWidth = 1.0f * density
+            gridPaint.color = Color.argb(if (amoled) 34 else 42, 110, 225, 255)
+            if (gridLineFloatCount >= 4) {
+                canvas.drawLines(gridLines, 0, gridLineFloatCount, gridPaint)
+            }
+
+            ringPaint.strokeWidth = 1.5f * density
+            ringPaint.color = Color.argb(110, 0, 229, 255)
+            canvas.drawCircle(ringCx1, ringCy1, ringR1, ringPaint)
+            ringPaint.color = Color.argb(85, 130, 88, 255)
+            canvas.drawCircle(ringCx1, ringCy1, ringR2, ringPaint)
+            ringPaint.color = Color.argb(95, 255, 77, 141)
+            canvas.drawCircle(ringCx2, ringCy2, ringR3, ringPaint)
+
+            for (i in 0 until PARTICLE_COUNT) {
+                detailPaint.color = particleColor[i]
+                canvas.drawCircle(particleX[i], particleY[i], particleR[i], detailPaint)
+            }
+            return
         }
 
-        // 2. Blit pre-rendered multi-core overlay (0 trig loops / 0 per-particle calls on Core #0)
+        canvas.drawColor(if (amoledFlag > 0.5f) Color.BLACK else Color.parseColor("#060913"))
+        drawOrb(
+            canvas,
+            cx = w * (0.28f + 0.16f * sin(timeSec * 0.35f)),
+            cy = h * (0.22f + 0.10f * cos(timeSec * 0.28f)),
+            radius = w * 0.65f,
+            centerColor = Color.argb((125 + energyPulse * 60).toInt(), 0, 212, 255)
+        )
+        drawOrb(
+            canvas,
+            cx = w * (0.78f + 0.14f * cos(timeSec * 0.31f)),
+            cy = h * (0.48f + 0.12f * sin(timeSec * 0.24f)),
+            radius = w * 0.68f,
+            centerColor = Color.argb((130 + energyPulse * 55).toInt(), 118, 74, 255)
+        )
+        drawOrb(
+            canvas,
+            cx = w * (0.36f + 0.18f * sin(timeSec * 0.27f + 1.4f)),
+            cy = h * (0.82f + 0.08f * cos(timeSec * 0.33f)),
+            radius = w * 0.62f,
+            centerColor = Color.argb((110 + energyPulse * 65).toInt(), 255, 59, 127)
+        )
+
+        // 2. Blit pre-rendered multi-core overlay on fallback path
         val frontBmp = overlayBuffers[frontIndex.get()]
         if (frontBmp != null && !frontBmp.isRecycled) {
             blitSrc.set(0, 0, frontBmp.width, frontBmp.height)
@@ -389,8 +509,8 @@ class LiquidBackdropView @JvmOverloads constructor(
 
     companion object {
         private const val PARTICLE_COUNT = 40
+        private const val MAX_GRID_LINES = 140
         private const val OVERLAY_SCALE = 0.5f
-        private const val FRAME_INTERVAL_MS = 22L
 
         private const val BACKDROP_AGSL = """
             uniform float2 uResolution;

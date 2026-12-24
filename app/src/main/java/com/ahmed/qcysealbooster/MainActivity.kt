@@ -89,6 +89,11 @@ class MainActivity : AppCompatActivity() {
     private val glViewLoc = IntArray(2)
     private val glClipLoc = IntArray(2)
     private var preDrawListener: ViewTreeObserver.OnPreDrawListener? = null
+    private var globalLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
+    private var glQuadsDirty = true
+    private var glAnimUntilMs = 0L
+    private var lastViewportScrollY = Int.MIN_VALUE
+    private var detectedDisplayHz = 60
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -127,6 +132,7 @@ class MainActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        requestMaxRefreshRate()
 
         applyEdgeToEdgePadding()
         setupLiquidGlassSystem()
@@ -155,6 +161,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        requestMaxRefreshRate()
         BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_REFRESH_STATUS)
         refreshBackgroundAndLibrary()
         val usingGl = isUsingGlPipeline()
@@ -162,9 +169,13 @@ class MainActivity : AppCompatActivity() {
         binding.glGlassStage.setWindowPaused(!usingGl)
         binding.boostMeter.setWindowPaused(false)
         pillSliders.forEach { it.setWindowPaused(false) }
+        glQuadsDirty = true
         binding.scrollRoot.post {
             updateVisibleGlassViewport()
-            if (usingGl) syncGlGlassQuads()
+            if (usingGl) {
+                glQuadsDirty = false
+                syncGlGlassQuads()
+            }
         }
     }
 
@@ -182,8 +193,53 @@ class MainActivity : AppCompatActivity() {
                 binding.rootStage.viewTreeObserver.removeOnPreDrawListener(listener)
             }
         }
+        globalLayoutListener?.let { listener ->
+            if (binding.contentContainer.viewTreeObserver.isAlive) {
+                binding.contentContainer.viewTreeObserver.removeOnGlobalLayoutListener(listener)
+            }
+        }
         preDrawListener = null
+        globalLayoutListener = null
         super.onDestroy()
+    }
+
+    private fun requestMaxRefreshRate() {
+        try {
+            val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            } ?: return
+
+            val currentMode = activeDisplay.mode
+            val bestMode = activeDisplay.supportedModes
+                .filter {
+                    it.physicalWidth == currentMode.physicalWidth &&
+                        it.physicalHeight == currentMode.physicalHeight
+                }
+                .maxByOrNull { it.refreshRate }
+                ?: activeDisplay.supportedModes.maxByOrNull { it.refreshRate }
+                ?: return
+
+            val attrs = window.attributes
+            var changed = false
+            if (attrs.preferredDisplayModeId != bestMode.modeId) {
+                attrs.preferredDisplayModeId = bestMode.modeId
+                changed = true
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                attrs.preferredRefreshRate != bestMode.refreshRate
+            ) {
+                attrs.preferredRefreshRate = bestMode.refreshRate
+                changed = true
+            }
+            if (changed) {
+                window.attributes = attrs
+            }
+            detectedDisplayHz = bestMode.refreshRate.roundToInt().coerceAtLeast(60)
+        } catch (_: Throwable) {
+        }
     }
 
     private fun refreshBackgroundAndLibrary() {
@@ -349,19 +405,33 @@ class MainActivity : AppCompatActivity() {
         binding.scrollRoot.setOnScrollChangeListener { _, _, scrollY, _, _ ->
             if (isUsingGlPipeline()) {
                 binding.glGlassStage.setScrollOffsetPx(scrollY)
-                syncGlGlassQuads()
+                glQuadsDirty = true
             }
-            updateVisibleGlassViewport()
+            if (lastViewportScrollY == Int.MIN_VALUE || kotlin.math.abs(scrollY - lastViewportScrollY) >= 24) {
+                lastViewportScrollY = scrollY
+                updateVisibleGlassViewport()
+            }
         }
+        val layoutListener = ViewTreeObserver.OnGlobalLayoutListener {
+            glQuadsDirty = true
+        }
+        globalLayoutListener = layoutListener
+        binding.contentContainer.viewTreeObserver.addOnGlobalLayoutListener(layoutListener)
+
         val listener = ViewTreeObserver.OnPreDrawListener {
             if (isUsingGlPipeline()) {
-                binding.glGlassStage.setScrollOffsetPx(binding.scrollRoot.scrollY)
-                syncGlGlassQuads()
+                val animating = System.currentTimeMillis() < glAnimUntilMs || hasPressedGlassButton()
+                if (glQuadsDirty || animating) {
+                    glQuadsDirty = false
+                    binding.glGlassStage.setScrollOffsetPx(binding.scrollRoot.scrollY)
+                    syncGlGlassQuads()
+                }
             }
             true
         }
         preDrawListener = listener
         binding.rootStage.viewTreeObserver.addOnPreDrawListener(listener)
+        glAnimUntilMs = System.currentTimeMillis() + 950L
         binding.scrollRoot.post {
             updateVisibleGlassViewport()
             if (isUsingGlPipeline()) syncGlGlassQuads()
@@ -608,6 +678,14 @@ class MainActivity : AppCompatActivity() {
 
         val gv = view as? LiquidGlassView ?: return count
         val tint = tintOverride ?: gv.glassTint
+        val metrics = GlassRenderData.computeAdaptiveLensMetrics(
+            widthPx = w,
+            heightPx = h,
+            density = resources.displayMetrics.density,
+            rawBevelPx = gv.bevelWidth,
+            rawRefractPx = gv.refractionHeight,
+            adaptiveScale = gv.adaptiveLensScale
+        )
         val wrote = GlassRenderData.writeQuad(
             out = glQuadScratch,
             quadIndex = count,
@@ -620,12 +698,21 @@ class MainActivity : AppCompatActivity() {
             radBr = gv.cornerRadiusBottomRight * view.scaleX,
             radBl = gv.cornerRadiusBottomLeft * view.scaleX,
             tintColorArgb = tint,
-            bevelPx = gv.bevelWidth,
-            refractPx = gv.refractionHeight,
+            bevelPx = metrics.bevelPx,
+            refractPx = metrics.refractPx,
             dispersion = gv.dispersionStrength,
-            alpha = alpha
+            alpha = alpha,
+            rimBandMaxPx = metrics.rimBandMaxPx,
+            edgeSoftPx = gv.edgeSoftness
         )
         return if (wrote) count + 1 else count
+    }
+
+    private fun hasPressedGlassButton(): Boolean {
+        for (btn in glassButtons) {
+            if (btn.scaleX != 1f || btn.scaleY != 1f) return true
+        }
+        return false
     }
 
     private fun effectiveAlpha(view: View): Float {
@@ -1226,11 +1313,16 @@ class MainActivity : AppCompatActivity() {
             )
             val gpuState = when (pipelineMode) {
                 GlassRenderData.PipelineMode.LITE_OPAQUE -> "Lite Performance Mode"
-                GlassRenderData.PipelineMode.NATIVE_AGSL_33 ->
-                    "GPU AGSL + ${ParallelGlassCoordinator.cpuCoreCount}-Core CPU Pool"
-                GlassRenderData.PipelineMode.OPENGL_ES_20 ->
-                    "OpenGL ES GPU (${binding.glGlassStage.glRendererName}) + ${ParallelGlassCoordinator.cpuCoreCount}-Core CPU Pool"
+                GlassRenderData.PipelineMode.NATIVE_AGSL_33 -> {
+                    val fpsLabel = if (binding.liquidBackdrop.liveFps > 0) "${binding.liquidBackdrop.liveFps} FPS" else "${detectedDisplayHz}Hz"
+                    "GPU AGSL ($fpsLabel / ${detectedDisplayHz}Hz) + ${ParallelGlassCoordinator.cpuCoreCount}-Core CPU Pool"
+                }
+                GlassRenderData.PipelineMode.OPENGL_ES_20 -> {
+                    val fpsLabel = if (binding.glGlassStage.liveGlFps > 0) "${binding.glGlassStage.liveGlFps} FPS" else "${detectedDisplayHz}Hz"
+                    "OpenGL ES ${binding.glGlassStage.glRendererName} ($fpsLabel / ${detectedDisplayHz}Hz) + ${ParallelGlassCoordinator.cpuCoreCount}-Core CPU Pool"
+                }
             }
+            glQuadsDirty = true
             appendLine("Render: $gpuState | Visible Glass: $activeVisibleGlassCount/$totalGlassCount")
             appendLine("Service: ${if (r.serviceRunning) "Running" else "Standby"} | Media Vol: ${r.mediaVolumePercent}%")
             if (r.sessions.isEmpty()) {

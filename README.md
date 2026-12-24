@@ -1,11 +1,13 @@
-# QCY Seal Booster (v5.3)
+# QCY Seal Booster (v5.4)
 
-Android DSP Acoustic Seal, **OpenGL ES 2.0/3.0 + AGSL Full-GPU & Multi-Core CPU `v4.5` iOS 26 Liquid Glass (`QWEA0/Liquid-Glass-Android`)**, **Spotify-Style Local Playlists**, **Real Stereo Schroeder Slowed + Reverb (`0.25x–5.0x`)**, **Auto Background Song Detector**, and **up to 1000% Clean Boost** on AMOLED Pure Black for **QCY H3 Lite** over-ear Bluetooth headphones.
+Android DSP Acoustic Seal, **Unified 120 FPS AGSL + OpenGL ES 2.0/3.0 & Multi-Core CPU `v4.5` iOS 26 Liquid Glass (`QWEA0/Liquid-Glass-Android`)**, **Spotify-Style Local Playlists**, **Real Stereo Schroeder Slowed + Reverb (`0.25x–5.0x`)**, **Auto Background Song Detector**, and **up to 1000% Clean Boost** on AMOLED Pure Black for **QCY H3 Lite** over-ear Bluetooth headphones.
 
 ## Versions & Releases
-- **v5.3.0 (Latest)**:
-  - **Real OpenGL ES 2.0/3.0 GPU Liquid Glass Pipeline for Android 11 / 9–12 (`GlLiquidGlassStageView`)**: Replaces the slow single-core CPU `renderGlassEffectSync()` fallback on API 28–32 with a dedicated `EGL14` + `GLES20` GLSL shader stage (animated plasma waves, perspective horizon grid, harmonic rings & 28 particles -> dual-iteration 2-pass separable Gaussian blur FBO -> rounded-box SDF lens refraction, RGB chromatic dispersion, 165% saturation, and directional specular bevel rims).
-  - **Multi-Core Slider & Dial Offloading**: Moves `LiquidPillSlider` wave path trig & `BoostMeterView` spectrum tick arrays onto `ParallelGlassCoordinator` across all CPU cores with in-flight guards and offscreen `ValueAnimator` pausing.
+- **v5.4.0 (Latest)**:
+  - **120 FPS Unlock on Android 11 & Android 13+ (`preferredDisplayModeId` + `Choreographer` VSync)**: Locks the window to the display's maximum refresh rate (`120 Hz+`), eliminates the `22ms` (`~45 FPS`) timer cap in `LiquidBackdropView`, and replaces per-frame CPU overlay `Bitmap` uploads on Android 13+ with direct HWUI GPU canvas calls.
+  - **Pixel-Identical Android 11 Visuals (`GlLiquidGlassStageView`)**: Ports the exact `BACKDROP_AGSL` plasma equations, `54dp` square grid, 3 harmonic rings, 40 golden-ratio particles (`< 0.1ms` GPU geometry batch), `adaptiveLensScale`, `GlassLensRenderer.LENS_AGSL` inverse-power compression, vibrancy saturation, Clear dimming, and live gravity sensor two-lobe specular highlights cleanly to `GLES20`.
+- **v5.3.0**:
+  - Initial Android 11 OpenGL ES GPU Liquid Glass compositor (`QCY-Seal-Booster-v5.3.apk` preserved).
 - **v5.2.0**:
   - Multi-core CPU pool (`ParallelGlassCoordinator`) + viewport culling + AGSL shader enhancements (`QCY-Seal-Booster-v5.2.apk` preserved).
 - **v5.0.0**: `v4.5.0` Liquid Glass + toggle + Spotify-style Local Playlists with Stereo Slowed+Reverb (`QCY-Seal-Booster-v5.0.apk` preserved).

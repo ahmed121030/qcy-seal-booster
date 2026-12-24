@@ -152,7 +152,9 @@ class BoostSettingsTest {
             bevelPx = 20f,
             refractPx = 16f,
             dispersion = 0.28f,
-            alpha = 0.9f
+            alpha = 0.9f,
+            rimBandMaxPx = 12f,
+            edgeSoftPx = 4.5f
         )
         assertTrue(wrote)
         assertEquals(10f, buf[GlassRenderData.IDX_LEFT], 0.001f)
@@ -163,6 +165,19 @@ class BoostSettingsTest {
         assertEquals(1f, buf[GlassRenderData.IDX_TINT_B], 0.01f)
         assertEquals(0.502f, buf[GlassRenderData.IDX_TINT_A], 0.01f)
         assertEquals(0.28f, buf[GlassRenderData.IDX_DISPERSION], 0.001f)
+        assertEquals(12f, buf[GlassRenderData.IDX_RIM_BAND_MAX], 0.001f)
+        assertEquals(4.5f, buf[GlassRenderData.IDX_EDGE_SOFT], 0.001f)
+
+        val btnMetrics = GlassRenderData.computeAdaptiveLensMetrics(
+            widthPx = 300f,
+            heightPx = 132f,
+            density = 3f,
+            rawBevelPx = 60f,
+            rawRefractPx = 45f,
+            adaptiveScale = true
+        )
+        assertTrue("Small button bevel must clamp <= shortSide*0.30", btnMetrics.bevelPx <= 39.61f)
+        assertTrue("Small button refraction must scale smoothly below 110dp", btnMetrics.refractPx < 10f)
 
         val ys = FloatArray(16)
         ParallelGlassCoordinator.computeSineWaveY(16, 10f, 24f, 6f, 0.05f, 0f, ys)

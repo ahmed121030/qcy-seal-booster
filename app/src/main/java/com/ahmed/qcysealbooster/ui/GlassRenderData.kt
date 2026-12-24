@@ -1,13 +1,15 @@
 package com.ahmed.qcysealbooster.ui
 
 import android.os.Build
+import kotlin.math.min
 
 /**
- * Pure-Kotlin packed render representation and pipeline selector for Liquid Glass shaders.
+ * Pure-Kotlin packed render representation, pipeline selector, and QWEA0-matched adaptive
+ * Liquid Glass optical geometry calculator.
  */
 object GlassRenderData {
     const val MAX_GLASS_QUADS = 72
-    const val STRIDE = 16
+    const val STRIDE = 18
 
     const val IDX_LEFT = 0
     const val IDX_TOP = 1
@@ -25,6 +27,14 @@ object GlassRenderData {
     const val IDX_REFRACT = 13
     const val IDX_DISPERSION = 14
     const val IDX_ALPHA = 15
+    const val IDX_RIM_BAND_MAX = 16
+    const val IDX_EDGE_SOFT = 17
+
+    data class AdaptiveLensMetrics(
+        val bevelPx: Float,
+        val refractPx: Float,
+        val rimBandMaxPx: Float
+    )
 
     enum class PipelineMode {
         LITE_OPAQUE,
@@ -33,8 +43,8 @@ object GlassRenderData {
     }
 
     /**
-     * Android 13+ uses AGSL RuntimeShader; Android 9-12 (including Android 11 / API 30)
-     * uses full hardware OpenGL ES 2.0/3.0 shaders instead of slow single-core CPU blur.
+     * Android 13+ runs AGSL + Choreographer 120Hz; Android 9-12 (incl. Android 11 / API 30)
+     * runs exact shader-matched OpenGL ES 2.0/3.0 GPU shaders at full display refresh rate.
      */
     fun resolvePipelineMode(sdkInt: Int = Build.VERSION.SDK_INT, liquidGlassEnabled: Boolean): PipelineMode {
         if (!liquidGlassEnabled) return PipelineMode.LITE_OPAQUE
@@ -43,6 +53,44 @@ object GlassRenderData {
         } else {
             PipelineMode.OPENGL_ES_20
         }
+    }
+
+    /**
+     * Matches QWEA0/LiquidGlassView adaptiveLensScale rules pixel-for-pixel so buttons, chips,
+     * and pill sliders on Android 11 refract identically to Android 13+ AGSL.
+     */
+    fun computeAdaptiveLensMetrics(
+        widthPx: Float,
+        heightPx: Float,
+        density: Float,
+        rawBevelPx: Float,
+        rawRefractPx: Float,
+        adaptiveScale: Boolean
+    ): AdaptiveLensMetrics {
+        val defaultRimMax = 6f * density
+        if (!adaptiveScale) {
+            return AdaptiveLensMetrics(
+                bevelPx = rawBevelPx.coerceAtLeast(2f),
+                refractPx = rawRefractPx.coerceAtLeast(0f),
+                rimBandMaxPx = defaultRimMax
+            )
+        }
+        val shortSide = min(widthPx, heightPx).coerceAtLeast(1f)
+        val clampedBevel = min(rawBevelPx, shortSide * 0.30f).coerceAtLeast(2f)
+        val rimMax = min(defaultRimMax, shortSide * 0.05f).coerceAtLeast(1.5f)
+        val thresholdPx = (110f * density).coerceAtLeast(1f)
+        val refrScale = if (shortSide < thresholdPx) {
+            val ratio = shortSide / thresholdPx
+            ratio * ratio
+        } else {
+            1f
+        }
+        val clampedRefract = min(rawRefractPx, shortSide * 0.70f) * refrScale
+        return AdaptiveLensMetrics(
+            bevelPx = clampedBevel,
+            refractPx = clampedRefract.coerceAtLeast(0f),
+            rimBandMaxPx = rimMax
+        )
     }
 
     fun writeQuad(
@@ -60,7 +108,9 @@ object GlassRenderData {
         bevelPx: Float,
         refractPx: Float,
         dispersion: Float,
-        alpha: Float
+        alpha: Float,
+        rimBandMaxPx: Float = 18f,
+        edgeSoftPx: Float = 3f
     ): Boolean {
         if (quadIndex < 0 || quadIndex >= MAX_GLASS_QUADS) return false
         val base = quadIndex * STRIDE
@@ -78,10 +128,12 @@ object GlassRenderData {
         out[base + IDX_TINT_G] = ((tintColorArgb ushr 8) and 0xFF) / 255f
         out[base + IDX_TINT_B] = (tintColorArgb and 0xFF) / 255f
         out[base + IDX_TINT_A] = ((tintColorArgb ushr 24) and 0xFF) / 255f
-        out[base + IDX_BEVEL] = bevelPx.coerceAtLeast(4f)
-        out[base + IDX_REFRACT] = refractPx.coerceAtLeast(2f)
+        out[base + IDX_BEVEL] = bevelPx.coerceAtLeast(2f)
+        out[base + IDX_REFRACT] = refractPx.coerceAtLeast(0f)
         out[base + IDX_DISPERSION] = dispersion.coerceIn(0f, 1f)
         out[base + IDX_ALPHA] = alpha.coerceIn(0f, 1f)
+        out[base + IDX_RIM_BAND_MAX] = rimBandMaxPx.coerceAtLeast(1.5f)
+        out[base + IDX_EDGE_SOFT] = edgeSoftPx.coerceIn(0f, 12f)
         return true
     }
 }

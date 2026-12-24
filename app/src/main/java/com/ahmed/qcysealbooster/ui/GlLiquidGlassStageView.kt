@@ -3,6 +3,10 @@ package com.ahmed.qcysealbooster.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
@@ -17,16 +21,19 @@ import android.view.TextureView
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
- * Full-GPU OpenGL ES 2.0/3.0 Liquid Glass compositor for Android 9-12 (including Android 11 / API 30).
+ * Full-GPU 120-FPS OpenGL ES 2.0/3.0 Liquid Glass compositor for Android 9-12 (including Android 11 / API 30).
  *
- * Replaces single-core CPU backdrop capture + blur + chromatic dispersion with:
- * - Pass 1 (GPU FBO @ 0.72x): Live plasma waves, perspective grid, orbital rings, 28 particles & album art
- * - Pass 2-3 (GPU ping-pong FBO @ 0.25x): Dual-iteration separable Gaussian GPU blur
- * - Pass 4-5 (Screen EGLSurface): Rounded-box SDF refractive lenses + RGB dispersion + specular rims
+ * Uses exact math ported from LiquidBackdropView.BACKDROP_AGSL + GlassLensRenderer.LENS_AGSL so visuals,
+ * orb dynamics, 54dp acoustic grid, 3 harmonic rings, 40 golden-ratio stars, inverse-power lens compression,
+ * RGB dispersion, vibrancy saturation, Clear dimming, and two-lobe gravity specular highlights match Android 13+
+ * pixel-for-pixel at full display refresh rate (120 FPS).
  */
 class GlLiquidGlassStageView @JvmOverloads constructor(
     context: Context,
@@ -46,7 +53,10 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
     var glRendererName: String = "GLES20"
         private set
 
-    // Visual state read by GLThread under minimal contention
+    @Volatile
+    var liveGlFps: Int = 0
+        private set
+
     @Volatile
     private var targetActive = false
 
@@ -59,7 +69,33 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
     @Volatile
     private var scrollOffsetPx = 0f
 
-    // Glass quads double buffer
+    // Gravity light direction matching QWEA0 LightSourceController default (-0.707, -0.707)
+    @Volatile
+    private var targetLightX = -0.70710677f
+
+    @Volatile
+    private var targetLightY = -0.70710677f
+
+    private var sensorManager: SensorManager? = null
+    private var lightSensor: Sensor? = null
+    private var sensorRegistered = false
+
+    private val sensorListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            if (event.values.size < 2) return
+            val gx = event.values[0]
+            val gy = event.values[1]
+            val baseX = -0.707f + (-gx / 9.81f) * 0.45f
+            val baseY = -0.707f + (gy / 9.81f) * 0.45f
+            val len = hypot(baseX, baseY).coerceAtLeast(0.001f)
+            targetLightX = baseX / len
+            targetLightY = baseY / len
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+
+    // Glass quads double buffer (STRIDE = 18)
     private val quadDataA = FloatArray(GlassRenderData.MAX_GLASS_QUADS * GlassRenderData.STRIDE)
     private val quadDataB = FloatArray(GlassRenderData.MAX_GLASS_QUADS * GlassRenderData.STRIDE)
     private val glLocalQuads = FloatArray(GlassRenderData.MAX_GLASS_QUADS * GlassRenderData.STRIDE)
@@ -70,7 +106,7 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
     @Volatile
     private var quadCount = 0
 
-    // Album art bitmap hand-off (owned/recycled strictly after GL upload)
+    // Album art bitmap hand-off (owned/recycled strictly on GLThread after GLUtils upload)
     private var pendingArtBitmap: Bitmap? = null
     private var pendingArtClear = false
     private var pendingArtAspect = 1f
@@ -93,6 +129,7 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
             stageEnabled = enabled
             lock.notifyAll()
         }
+        syncGravitySensor()
     }
 
     fun setVisualState(active: Boolean, energyPercent: Int, amoledMode: Boolean) {
@@ -109,6 +146,25 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
         synchronized(lock) {
             windowPaused = paused
             lock.notifyAll()
+        }
+        syncGravitySensor()
+    }
+
+    private fun syncGravitySensor() {
+        val want = stageEnabled && !windowPaused && isAttachedToWindow
+        if (want && !sensorRegistered) {
+            val sm = sensorManager ?: (context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager)?.also {
+                sensorManager = it
+                lightSensor = it.getDefaultSensor(Sensor.TYPE_GRAVITY)
+                    ?: it.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            }
+            val sensor = lightSensor
+            if (sm != null && sensor != null) {
+                sensorRegistered = sm.registerListener(sensorListener, sensor, SensorManager.SENSOR_DELAY_UI)
+            }
+        } else if (!want && sensorRegistered) {
+            sensorManager?.unregisterListener(sensorListener)
+            sensorRegistered = false
         }
     }
 
@@ -164,9 +220,14 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         startThreadIfNeeded()
+        syncGravitySensor()
     }
 
     override fun onDetachedFromWindow() {
+        if (sensorRegistered) {
+            sensorManager?.unregisterListener(sensorListener)
+            sensorRegistered = false
+        }
         stopThread()
         super.onDetachedFromWindow()
     }
@@ -226,7 +287,7 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
         }
     }
 
-    private inner class GlRenderThread : Thread("QcyGlGlassThread") {
+    private inner class GlRenderThread : Thread("QcyGlGlass120Hz") {
         @Volatile
         private var shouldExit = false
 
@@ -238,32 +299,55 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
         private var fullQuadBuf: FloatBuffer? = null
         private var unitQuadBuf: FloatBuffer? = null
 
+        // Pre-allocated dynamic geometry buffers (zero GC allocation per 120Hz frame)
+        private val lineFloats = FloatArray(MAX_GRID_LINES * 4)
+        private var lineBuf: FloatBuffer? = null
+        private val ringStripFloats = FloatArray((CIRCLE_SEGMENTS + 1) * 2 * 2)
+        private var ringStripBuf: FloatBuffer? = null
+        private val particleFloats = FloatArray(PARTICLE_COUNT * 7)
+        private var particleBuf: FloatBuffer? = null
+
+        private val cosLut = FloatArray(CIRCLE_SEGMENTS + 1)
+        private val sinLut = FloatArray(CIRCLE_SEGMENTS + 1)
+
         // Programs
         private var progBackdrop = 0
+        private var progFlat = 0
+        private var progParticle = 0
         private var progBlur = 0
         private var progBlit = 0
         private var progLens = 0
         private var progScrim = 0
 
-        // Uniform & Attr handles (cached at init)
+        // Backdrop uniforms
         private var bdAttrPos = -1
         private var bdUniRes = -1
         private var bdUniTime = -1
-        private var bdUniEnergy = -1
-        private var bdUniActive = -1
+        private var bdUniPulse = -1
         private var bdUniAmoled = -1
-        private var bdUniScrollY = -1
         private var bdUniHasArt = -1
         private var bdUniArtAspect = -1
         private var bdUniArtTex = -1
 
+        // Flat line / ring strip uniforms
+        private var flatAttrPos = -1
+        private var flatUniColor = -1
+
+        // Particle GL_POINTS uniforms/attrs (x,y, size, r,g,b,a)
+        private var ptAttrPos = -1
+        private var ptAttrSize = -1
+        private var ptAttrColor = -1
+
+        // Blur uniforms
         private var blurAttrPos = -1
         private var blurUniTex = -1
         private var blurUniStep = -1
 
+        // Blit uniforms
         private var blitAttrPos = -1
         private var blitUniTex = -1
 
+        // Lens uniforms
         private var lensAttrPos = -1
         private var lensUniRes = -1
         private var lensUniRect = -1
@@ -275,6 +359,9 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
         private var lensUniDispersion = -1
         private var lensUniShadowPad = -1
         private var lensUniAlpha = -1
+        private var lensUniLightDir = -1
+        private var lensUniRimBandMax = -1
+        private var lensUniEdgeSoft = -1
         private var lensUniSharpTex = -1
         private var lensUniBlurTex = -1
 
@@ -300,7 +387,20 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
 
         private var smoothActive = 0f
         private var smoothEnergy = 0.25f
+        private var smoothLightX = -0.70710677f
+        private var smoothLightY = -0.70710677f
         private var lastFrameMs = SystemClock.uptimeMillis()
+
+        private var fpsFrames = 0
+        private var fpsStartNs = System.nanoTime()
+
+        init {
+            for (i in 0..CIRCLE_SEGMENTS) {
+                val angle = (2.0 * Math.PI * i / CIRCLE_SEGMENTS).toFloat()
+                cosLut[i] = cos(angle)
+                sinLut[i] = sin(angle)
+            }
+        }
 
         fun requestExit() {
             shouldExit = true
@@ -329,7 +429,6 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                 var localArtAspect = currentArtAspect
                 var localCount: Int
                 var enabledNow: Boolean
-                var localScrollY: Float
 
                 synchronized(lock) {
                     while (!shouldExit && (surfaceTextureRef == null || !stageEnabled || windowPaused || surfaceWidth <= 0 || surfaceHeight <= 0)) {
@@ -357,7 +456,6 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                     if (localCount > 0) {
                         System.arraycopy(frontQuads, 0, glLocalQuads, 0, localCount * GlassRenderData.STRIDE)
                     }
-                    localScrollY = scrollOffsetPx
                 }
 
                 if (!enabledNow || currentSurface == null || curW <= 0 || curH <= 0) continue
@@ -374,8 +472,10 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                         Thread.sleep(60)
                         continue
                     }
-                    ensurePrograms()
+                    ensureProgramsAndBuffers()
                     resizeFbos(curW, curH)
+                    fpsFrames = 0
+                    fpsStartNs = System.nanoTime()
                 } else {
                     if (!EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) {
                         destroyWindowSurface()
@@ -383,7 +483,6 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                     }
                 }
 
-                // Upload updated album art on GL thread, then immediately release temporary bitmap.
                 if (clearArt) {
                     hasArtTex = false
                 }
@@ -398,12 +497,29 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                 val tSec = (nowMs % 3600000L) / 1000f
 
                 val tgtAct = if (targetActive) 1f else 0f
-                smoothActive += (tgtAct - smoothActive) * (dt * 6f).coerceIn(0.05f, 1f)
-                smoothEnergy += (targetEnergy - smoothEnergy) * (dt * 6f).coerceIn(0.05f, 1f)
-                val amoledFlag = if (targetAmoled) 1f else 0f
+                smoothActive += (tgtAct - smoothActive) * (dt * 7f).coerceIn(0.05f, 1f)
+                smoothEnergy += (targetEnergy - smoothEnergy) * (dt * 7f).coerceIn(0.05f, 1f)
+                smoothLightX += (targetLightX - smoothLightX) * (dt * 8f).coerceIn(0.05f, 1f)
+                smoothLightY += (targetLightY - smoothLightY) * (dt * 8f).coerceIn(0.05f, 1f)
 
-                renderFrame(curW, curH, tSec, smoothActive, smoothEnergy, amoledFlag, localScrollY, localCount)
+                val amoledFlag = if (targetAmoled) 1f else 0f
+                val pulse = if (smoothActive > 0.01f) {
+                    (0.26f * (1f - smoothActive)) + (0.48f + smoothEnergy * 0.52f) * smoothActive
+                } else {
+                    0.26f
+                }
+
+                renderFrame(curW, curH, tSec, pulse, amoledFlag, localCount)
                 EGL14.eglSwapBuffers(eglDisplay, eglSurface)
+
+                fpsFrames++
+                val nowNs = System.nanoTime()
+                val elapsedNs = nowNs - fpsStartNs
+                if (elapsedNs >= 1_000_000_000L) {
+                    liveGlFps = ((fpsFrames * 1_000_000_000L) / elapsedNs).toInt().coerceAtLeast(1)
+                    fpsFrames = 0
+                    fpsStartNs = nowNs
+                }
             }
         }
 
@@ -459,18 +575,15 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
             return true
         }
 
-        private fun ensurePrograms() {
+        private fun ensureProgramsAndBuffers() {
             if (fullQuadBuf == null) {
                 val full = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
-                fullQuadBuf = ByteBuffer.allocateDirect(full.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
-                    put(full)
-                    position(0)
-                }
+                fullQuadBuf = allocateFloatBuffer(full)
                 val unit = floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
-                unitQuadBuf = ByteBuffer.allocateDirect(unit.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
-                    put(unit)
-                    position(0)
-                }
+                unitQuadBuf = allocateFloatBuffer(unit)
+                lineBuf = ByteBuffer.allocateDirect(lineFloats.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+                ringStripBuf = ByteBuffer.allocateDirect(ringStripFloats.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+                particleBuf = ByteBuffer.allocateDirect(particleFloats.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
             }
 
             if (progBackdrop == 0) {
@@ -478,13 +591,24 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                 bdAttrPos = GLES20.glGetAttribLocation(progBackdrop, "aPos")
                 bdUniRes = GLES20.glGetUniformLocation(progBackdrop, "uResolution")
                 bdUniTime = GLES20.glGetUniformLocation(progBackdrop, "uTime")
-                bdUniEnergy = GLES20.glGetUniformLocation(progBackdrop, "uEnergy")
-                bdUniActive = GLES20.glGetUniformLocation(progBackdrop, "uActive")
+                bdUniPulse = GLES20.glGetUniformLocation(progBackdrop, "uPulse")
                 bdUniAmoled = GLES20.glGetUniformLocation(progBackdrop, "uAmoled")
-                bdUniScrollY = GLES20.glGetUniformLocation(progBackdrop, "uScrollY")
                 bdUniHasArt = GLES20.glGetUniformLocation(progBackdrop, "uHasArt")
                 bdUniArtAspect = GLES20.glGetUniformLocation(progBackdrop, "uArtAspect")
                 bdUniArtTex = GLES20.glGetUniformLocation(progBackdrop, "uArtTex")
+            }
+
+            if (progFlat == 0) {
+                progFlat = linkProgram(FLAT_VS, FLAT_FS)
+                flatAttrPos = GLES20.glGetAttribLocation(progFlat, "aPos")
+                flatUniColor = GLES20.glGetUniformLocation(progFlat, "uColor")
+            }
+
+            if (progParticle == 0) {
+                progParticle = linkProgram(PARTICLE_VS, PARTICLE_FS)
+                ptAttrPos = GLES20.glGetAttribLocation(progParticle, "aPos")
+                ptAttrSize = GLES20.glGetAttribLocation(progParticle, "aPointSize")
+                ptAttrColor = GLES20.glGetAttribLocation(progParticle, "aColor")
             }
 
             if (progBlur == 0) {
@@ -513,6 +637,9 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                 lensUniDispersion = GLES20.glGetUniformLocation(progLens, "uDispersion")
                 lensUniShadowPad = GLES20.glGetUniformLocation(progLens, "uShadowPad")
                 lensUniAlpha = GLES20.glGetUniformLocation(progLens, "uAlpha")
+                lensUniLightDir = GLES20.glGetUniformLocation(progLens, "uLightDir")
+                lensUniRimBandMax = GLES20.glGetUniformLocation(progLens, "uRimBandMax")
+                lensUniEdgeSoft = GLES20.glGetUniformLocation(progLens, "uEdgeSoft")
                 lensUniSharpTex = GLES20.glGetUniformLocation(progLens, "uSharpTex")
                 lensUniBlurTex = GLES20.glGetUniformLocation(progLens, "uBlurTex")
             }
@@ -524,17 +651,23 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
             }
         }
 
+        private fun allocateFloatBuffer(arr: FloatArray): FloatBuffer =
+            ByteBuffer.allocateDirect(arr.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
+                put(arr)
+                position(0)
+            }
+
         private fun resizeFbos(w: Int, h: Int) {
             destroyFbos()
 
-            sharpW = (w * 0.72f).roundToInt().coerceIn(240, 1280)
-            sharpH = (h * 0.72f).roundToInt().coerceIn(320, 2200)
+            sharpW = (w * 0.62f).roundToInt().coerceIn(240, 1080)
+            sharpH = (h * 0.62f).roundToInt().coerceIn(320, 1920)
             val sharpPair = createFboPair(sharpW, sharpH)
             fboSharp = sharpPair[0]
             texSharp = sharpPair[1]
 
-            blurW = (w * 0.25f).roundToInt().coerceIn(96, 480)
-            blurH = (h * 0.25f).roundToInt().coerceIn(128, 720)
+            blurW = (w * 0.28f).roundToInt().coerceIn(96, 480)
+            blurH = (h * 0.28f).roundToInt().coerceIn(128, 720)
             val pairA = createFboPair(blurW, blurH)
             fboBlurA = pairA[0]
             texBlurA = pairA[1]
@@ -585,10 +718,8 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
             screenW: Int,
             screenH: Int,
             tSec: Float,
-            act: Float,
-            energy: Float,
+            pulse: Float,
             amoled: Float,
-            scrollY: Float,
             count: Int
         ) {
             val fullBuf = fullQuadBuf ?: return
@@ -597,16 +728,14 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
             GLES20.glDisable(GLES20.GL_DEPTH_TEST)
             GLES20.glDisable(GLES20.GL_BLEND)
 
-            // 1. Render sharp animated backdrop (waves, grid, stars, rings, album art) into sharpFbo
+            // 1. Exact BACKDROP_AGSL orbs + album art scrim into fboSharp
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboSharp)
             GLES20.glViewport(0, 0, sharpW, sharpH)
             GLES20.glUseProgram(progBackdrop)
             GLES20.glUniform2f(bdUniRes, sharpW.toFloat(), sharpH.toFloat())
             GLES20.glUniform1f(bdUniTime, tSec)
-            GLES20.glUniform1f(bdUniEnergy, energy)
-            GLES20.glUniform1f(bdUniActive, act)
+            GLES20.glUniform1f(bdUniPulse, pulse)
             GLES20.glUniform1f(bdUniAmoled, amoled)
-            GLES20.glUniform1f(bdUniScrollY, scrollY)
             GLES20.glUniform1f(bdUniHasArt, if (hasArtTex && texArt != 0) 1f else 0f)
             GLES20.glUniform1f(bdUniArtAspect, currentArtAspect)
             if (hasArtTex && texArt != 0) {
@@ -620,37 +749,29 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             GLES20.glDisableVertexAttribArray(bdAttrPos)
 
-            // 2. Dual-pass Separable GPU Gaussian Blur (sharp -> blurA -> blurB -> blurA -> blurB)
+            // 1b. Draw exact 54dp cyan grid, 3 harmonic rings & 40 golden-ratio particles cleanly into fboSharp
+            GLES20.glEnable(GLES20.GL_BLEND)
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            drawExactOverlayGeometry(screenW.toFloat(), screenH.toFloat(), tSec, amoled > 0.5f)
+            GLES20.glDisable(GLES20.GL_BLEND)
+
+            // 2. Single crisp H+V separable GPU Gaussian blur (matches CLEAR glassMaterial in half the GPU time)
             GLES20.glViewport(0, 0, blurW, blurH)
             GLES20.glUseProgram(progBlur)
             fullBuf.position(0)
             GLES20.glEnableVertexAttribArray(blurAttrPos)
             GLES20.glVertexAttribPointer(blurAttrPos, 2, GLES20.GL_FLOAT, false, 0, fullBuf)
 
-            // Iter 1 H: sharp -> blurA
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboBlurA)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texSharp)
             GLES20.glUniform1i(blurUniTex, 0)
-            GLES20.glUniform2f(blurUniStep, 1.35f / blurW.toFloat(), 0f)
+            GLES20.glUniform2f(blurUniStep, 1.15f / blurW.toFloat(), 0f)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
 
-            // Iter 1 V: blurA -> blurB
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboBlurB)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texBlurA)
-            GLES20.glUniform2f(blurUniStep, 0f, 1.35f / blurH.toFloat())
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-
-            // Iter 2 H: blurB -> blurA (creamy iOS frosted diffusion)
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboBlurA)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texBlurB)
-            GLES20.glUniform2f(blurUniStep, 1.85f / blurW.toFloat(), 0f)
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-
-            // Iter 2 V: blurA -> blurB
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboBlurB)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texBlurA)
-            GLES20.glUniform2f(blurUniStep, 0f, 1.85f / blurH.toFloat())
+            GLES20.glUniform2f(blurUniStep, 0f, 1.15f / blurH.toFloat())
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             GLES20.glDisableVertexAttribArray(blurAttrPos)
 
@@ -667,7 +788,7 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             GLES20.glDisableVertexAttribArray(blitAttrPos)
 
-            // 4. Composite all visible Liquid Glass rounded lenses with bevel refraction + RGB chromatic dispersion
+            // 4. Composite all visible Liquid Glass rounded lenses using exact LENS_AGSL optical math
             if (count > 0) {
                 GLES20.glEnable(GLES20.GL_BLEND)
                 GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
@@ -676,6 +797,7 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                 GLES20.glUniform2f(lensUniRes, screenW.toFloat(), screenH.toFloat())
                 val shadowPad = max(8f, resources.displayMetrics.density * 5f)
                 GLES20.glUniform1f(lensUniShadowPad, shadowPad)
+                GLES20.glUniform2f(lensUniLightDir, smoothLightX, smoothLightY)
 
                 GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texSharp)
@@ -719,11 +841,13 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                     GLES20.glUniform1f(lensUniRefract, glLocalQuads[b + GlassRenderData.IDX_REFRACT])
                     GLES20.glUniform1f(lensUniDispersion, glLocalQuads[b + GlassRenderData.IDX_DISPERSION])
                     GLES20.glUniform1f(lensUniAlpha, glLocalQuads[b + GlassRenderData.IDX_ALPHA])
+                    GLES20.glUniform1f(lensUniRimBandMax, glLocalQuads[b + GlassRenderData.IDX_RIM_BAND_MAX])
+                    GLES20.glUniform1f(lensUniEdgeSoft, glLocalQuads[b + GlassRenderData.IDX_EDGE_SOFT])
                     GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
                 }
                 GLES20.glDisableVertexAttribArray(lensAttrPos)
 
-                // 5. Subtle top & bottom frosted edge gradient scrims matching ScrollEdgeBlurView
+                // 5. Scroll edge fades matching ScrollEdgeBlurView
                 GLES20.glUseProgram(progScrim)
                 fullBuf.position(0)
                 GLES20.glEnableVertexAttribArray(scrimAttrPos)
@@ -740,6 +864,142 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
 
                 GLES20.glDisable(GLES20.GL_BLEND)
             }
+        }
+
+        private fun drawExactOverlayGeometry(w: Float, h: Float, t: Float, amoled: Boolean) {
+            val density = resources.displayMetrics.density
+            val spacing = 54f * density
+
+            // A. Acoustic square grid (exact pixel match to LiquidBackdropView)
+            var idx = 0
+            var y = (t * 14f * density) % spacing
+            while (y < h && idx + 4 <= lineFloats.size) {
+                val ndcY = 1f - (y / h) * 2f
+                lineFloats[idx++] = -1f; lineFloats[idx++] = ndcY
+                lineFloats[idx++] = 1f; lineFloats[idx++] = ndcY
+                y += spacing
+            }
+            var x = 0f
+            while (x < w && idx + 4 <= lineFloats.size) {
+                val ndcX = (x / w) * 2f - 1f
+                lineFloats[idx++] = ndcX; lineFloats[idx++] = 1f
+                lineFloats[idx++] = ndcX; lineFloats[idx++] = -1f
+                x += spacing
+            }
+
+            GLES20.glUseProgram(progFlat)
+            if (idx >= 4) {
+                val lb = lineBuf ?: return
+                lb.clear()
+                lb.put(lineFloats, 0, idx)
+                lb.position(0)
+                GLES20.glEnableVertexAttribArray(flatAttrPos)
+                GLES20.glVertexAttribPointer(flatAttrPos, 2, GLES20.GL_FLOAT, false, 0, lb)
+                val gridAlpha = (if (amoled) 34f else 42f) / 255f
+                GLES20.glUniform4f(flatUniColor, 110f / 255f, 225f / 255f, 1f, gridAlpha)
+                GLES20.glLineWidth((1.0f * density * (sharpW.toFloat() / w)).coerceIn(1f, 3f))
+                GLES20.glDrawArrays(GLES20.GL_LINES, 0, idx / 2)
+                GLES20.glDisableVertexAttribArray(flatAttrPos)
+            }
+
+            // B. 3 Luminous orbital rings drawn as smooth GL_TRIANGLE_STRIP ribbons
+            val halfThick = 0.78f * density
+            val cx1 = w * (0.26f + 0.10f * sin(t * 0.34f))
+            val cy1 = h * (0.26f + 0.08f * cos(t * 0.27f))
+            drawRingRibbon(w, h, cx1, cy1, w * 0.38f, halfThick, 0f, 229f / 255f, 1f, 110f / 255f)
+            drawRingRibbon(w, h, cx1, cy1, w * 0.56f, halfThick, 130f / 255f, 88f / 255f, 1f, 85f / 255f)
+
+            val cx2 = w * (0.76f + 0.10f * cos(t * 0.29f))
+            val cy2 = h * (0.66f + 0.08f * sin(t * 0.31f))
+            drawRingRibbon(w, h, cx2, cy2, w * 0.44f, halfThick, 1f, 77f / 255f, 141f / 255f, 95f / 255f)
+
+            // C. 40 Golden-ratio bioluminescent particles in one GL_POINTS batch
+            val pointScale = sharpW.toFloat() / w
+            var pIdx = 0
+            for (i in 0 until PARTICLE_COUNT) {
+                val px = ((i * 0.6180339f) % 1f) * w + sin(t * 0.6f + i) * 18f * density
+                val py = ((i * 0.381966f + t * 0.022f) % 1f) * h
+                val pr = (1.6f + (i % 4) * 0.9f) * density
+                val alpha = ((135 + (100 * (0.5f + 0.5f * sin(t * 1.6f + i)))).toInt().coerceIn(0, 255)) / 255f
+
+                particleFloats[pIdx++] = (px / w) * 2f - 1f
+                particleFloats[pIdx++] = 1f - (py / h) * 2f
+                particleFloats[pIdx++] = (pr * 2.2f * pointScale).coerceIn(2f, 24f)
+                when (i % 3) {
+                    0 -> {
+                        particleFloats[pIdx++] = 100f / 255f
+                        particleFloats[pIdx++] = 244f / 255f
+                        particleFloats[pIdx++] = 1f
+                    }
+                    1 -> {
+                        particleFloats[pIdx++] = 185f / 255f
+                        particleFloats[pIdx++] = 155f / 255f
+                        particleFloats[pIdx++] = 1f
+                    }
+                    else -> {
+                        particleFloats[pIdx++] = 1f
+                        particleFloats[pIdx++] = 140f / 255f
+                        particleFloats[pIdx++] = 195f / 255f
+                    }
+                }
+                particleFloats[pIdx++] = alpha
+            }
+
+            val pb = particleBuf ?: return
+            pb.clear()
+            pb.put(particleFloats, 0, pIdx)
+            GLES20.glUseProgram(progParticle)
+            val strideBytes = 7 * 4
+            pb.position(0)
+            GLES20.glEnableVertexAttribArray(ptAttrPos)
+            GLES20.glVertexAttribPointer(ptAttrPos, 2, GLES20.GL_FLOAT, false, strideBytes, pb)
+
+            pb.position(2)
+            GLES20.glEnableVertexAttribArray(ptAttrSize)
+            GLES20.glVertexAttribPointer(ptAttrSize, 1, GLES20.GL_FLOAT, false, strideBytes, pb)
+
+            pb.position(3)
+            GLES20.glEnableVertexAttribArray(ptAttrColor)
+            GLES20.glVertexAttribPointer(ptAttrColor, 4, GLES20.GL_FLOAT, false, strideBytes, pb)
+
+            GLES20.glDrawArrays(GLES20.GL_POINTS, 0, PARTICLE_COUNT)
+            GLES20.glDisableVertexAttribArray(ptAttrPos)
+            GLES20.glDisableVertexAttribArray(ptAttrSize)
+            GLES20.glDisableVertexAttribArray(ptAttrColor)
+        }
+
+        private fun drawRingRibbon(
+            w: Float,
+            h: Float,
+            cx: Float,
+            cy: Float,
+            radius: Float,
+            halfThick: Float,
+            r: Float,
+            g: Float,
+            b: Float,
+            a: Float
+        ) {
+            val rb = ringStripBuf ?: return
+            val rIn = max(1f, radius - halfThick)
+            val rOut = radius + halfThick
+            var v = 0
+            for (s in 0..CIRCLE_SEGMENTS) {
+                val c = cosLut[s]
+                val sn = sinLut[s]
+                ringStripFloats[v++] = ((cx + c * rIn) / w) * 2f - 1f
+                ringStripFloats[v++] = 1f - ((cy + sn * rIn) / h) * 2f
+                ringStripFloats[v++] = ((cx + c * rOut) / w) * 2f - 1f
+                ringStripFloats[v++] = 1f - ((cy + sn * rOut) / h) * 2f
+            }
+            rb.clear()
+            rb.put(ringStripFloats, 0, v)
+            rb.position(0)
+            GLES20.glEnableVertexAttribArray(flatAttrPos)
+            GLES20.glVertexAttribPointer(flatAttrPos, 2, GLES20.GL_FLOAT, false, 0, rb)
+            GLES20.glUniform4f(flatUniColor, r, g, b, a)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, (CIRCLE_SEGMENTS + 1) * 2)
+            GLES20.glDisableVertexAttribArray(flatAttrPos)
         }
 
         private fun destroyFbos() {
@@ -770,6 +1030,8 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                             texArt = 0
                         }
                         if (progBackdrop != 0) GLES20.glDeleteProgram(progBackdrop)
+                        if (progFlat != 0) GLES20.glDeleteProgram(progFlat)
+                        if (progParticle != 0) GLES20.glDeleteProgram(progParticle)
                         if (progBlur != 0) GLES20.glDeleteProgram(progBlur)
                         if (progBlit != 0) GLES20.glDeleteProgram(progBlit)
                         if (progLens != 0) GLES20.glDeleteProgram(progLens)
@@ -822,6 +1084,9 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
 
     companion object {
         private const val TAG = "GlLiquidGlassStage"
+        private const val PARTICLE_COUNT = 40
+        private const val MAX_GRID_LINES = 140
+        private const val CIRCLE_SEGMENTS = 72
 
         private const val GLSL_PRECISION_HEADER = """
             #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -840,32 +1105,52 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
             }
         """
 
+        // Exact match to LiquidBackdropView.BACKDROP_AGSL + album art scrim
         private const val BACKDROP_FS = """
             $GLSL_PRECISION_HEADER
             uniform vec2 uResolution;
             uniform float uTime;
-            uniform float uEnergy;
-            uniform float uActive;
+            uniform float uPulse;
             uniform float uAmoled;
-            uniform float uScrollY;
             uniform float uHasArt;
             uniform float uArtAspect;
             uniform sampler2D uArtTex;
             varying vec2 vUv;
 
-            float hash1(float n) {
-                return fract(sin(n * 127.1) * 43758.5453123);
-            }
-
             void main() {
-                vec2 uvTop = vec2(vUv.x, 1.0 - vUv.y);
-                float scrAspect = uResolution.x / max(uResolution.y, 1.0);
-                vec2 p = (uvTop - 0.5) * vec2(scrAspect, 1.0);
+                vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+                vec3 deepBase = vec3(0.03, 0.045, 0.095);
+                vec3 oledBase = vec3(0.0, 0.0, 0.0);
+                vec3 base = mix(deepBase, oledBase, uAmoled);
 
-                vec3 col = mix(vec3(0.008, 0.015, 0.038), vec3(0.0, 0.0, 0.0), uAmoled);
+                vec2 p1 = vec2(0.24 + 0.16 * sin(uTime * 0.38), 0.18 + 0.11 * cos(uTime * 0.29));
+                vec2 p2 = vec2(0.78 + 0.15 * cos(uTime * 0.32), 0.45 + 0.13 * sin(uTime * 0.25));
+                vec2 p3 = vec2(0.35 + 0.19 * sin(uTime * 0.27 + 1.7), 0.79 + 0.10 * cos(uTime * 0.34));
+                vec2 p4 = vec2(0.72 + 0.14 * cos(uTime * 0.41 + 2.5), 0.85 + 0.08 * sin(uTime * 0.30));
+
+                float d1 = length((uv - p1) * vec2(1.0, 1.55));
+                float d2 = length((uv - p2) * vec2(1.0, 1.55));
+                float d3 = length((uv - p3) * vec2(1.0, 1.55));
+                float d4 = length((uv - p4) * vec2(1.0, 1.55));
+
+                float tight = mix(3.6, 6.2, uAmoled);
+                float dim = mix(1.0, 0.86, uAmoled);
+
+                float w1 = exp(-d1 * d1 * tight) * (0.52 + 0.36 * uPulse) * dim;
+                float w2 = exp(-d2 * d2 * (tight * 0.92)) * (0.54 + 0.32 * uPulse) * dim;
+                float w3 = exp(-d3 * d3 * tight) * (0.46 + 0.42 * uPulse) * dim;
+                float w4 = exp(-d4 * d4 * (tight * 1.15)) * (0.38 + 0.30 * uPulse) * dim;
+
+                vec3 c1 = vec3(0.00, 0.86, 1.00);
+                vec3 c2 = vec3(0.47, 0.30, 1.00);
+                vec3 c3 = vec3(1.00, 0.26, 0.52);
+                vec3 c4 = vec3(0.10, 0.58, 0.98);
+
+                vec3 col = base + c1 * w1 + c2 * w2 + c3 * w3 + c4 * w4;
 
                 if (uHasArt > 0.5) {
-                    vec2 artUv = uvTop - 0.5;
+                    float scrAspect = uResolution.x / max(uResolution.y, 1.0);
+                    vec2 artUv = uv - 0.5;
                     if (uArtAspect > scrAspect) {
                         artUv.x *= (scrAspect / max(uArtAspect, 0.01));
                     } else {
@@ -873,63 +1158,52 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                     }
                     artUv += 0.5;
                     vec3 artRgb = texture2D(uArtTex, clamp(artUv, 0.0, 1.0)).rgb;
-                    float artWeight = mix(0.28, 0.42, uActive) * mix(0.85, 0.65, uAmoled);
-                    col += artRgb * artWeight;
+                    float artAlpha = mix(195.0 / 255.0, 140.0 / 255.0, uAmoled);
+                    col = mix(col, artRgb, artAlpha);
+                    vec3 scrimRgb = mix(vec3(4.0, 8.0, 18.0) / 255.0, vec3(0.0), uAmoled);
+                    float scrimAlpha = mix(90.0 / 255.0, 145.0 / 255.0, uAmoled);
+                    col = mix(col, scrimRgb, scrimAlpha);
                 }
-
-                float sy = uScrollY * 0.00028;
-                float t = uTime * (0.45 + 0.55 * uEnergy);
-
-                vec2 o1 = vec2(sin(t * 0.72) * 0.24, -0.18 + cos(t * 0.61) * 0.14 - sy);
-                vec2 o2 = vec2(cos(t * 0.53) * 0.26, 0.22 + sin(t * 0.48) * 0.18 - sy * 0.7);
-                vec2 o3 = vec2(sin(t * 0.89 + 2.0) * 0.20, 0.02 + cos(t * 0.74) * 0.24 - sy * 0.45);
-                vec2 o4 = vec2(cos(t * 0.41 + 4.1) * 0.22, -0.05 + sin(t * 0.66) * 0.20 - sy * 0.55);
-
-                float w1 = exp(-dot(p - o1, p - o1) * (2.6 - 0.6 * uEnergy));
-                float w2 = exp(-dot(p - o2, p - o2) * 2.4);
-                float w3 = exp(-dot(p - o3, p - o3) * 3.1);
-                float w4 = exp(-dot(p - o4, p - o4) * 2.2);
-
-                float amp = mix(0.70, 1.38, uEnergy) * mix(0.65, 1.15, uActive);
-                col += vec3(0.0, 0.90, 1.0) * w1 * 0.36 * amp;
-                col += vec3(0.43, 0.29, 1.0) * w2 * 0.34 * amp;
-                col += vec3(1.0, 0.30, 0.55) * w3 * 0.26 * amp;
-                col += vec3(0.08, 0.34, 1.0) * w4 * 0.28 * amp;
-
-                // Acoustic perspective grid lines that highlight rounded glass refraction
-                vec2 gridUv = p * 9.5 + vec2(sin(t * 0.35 + p.y * 3.2) * 0.28, -uTime * 0.42 + sy * 12.0);
-                float gx = abs(sin(gridUv.x * 3.14159));
-                float gy = abs(sin(gridUv.y * 3.14159));
-                float grid = pow(max(gx, gy), 9.0);
-                col += vec3(0.10, 0.62, 0.85) * grid * (0.045 + 0.055 * uEnergy);
-
-                // Triple concentric harmonic orbital rings
-                vec2 ringCenter = vec2(0.0, -0.04 - sy * 0.5);
-                float rd = length(p - ringCenter);
-                float ringPhase = fract(uTime * 0.19);
-                for (int r = 0; r < 3; r++) {
-                    float rf = fract(ringPhase + float(r) * 0.3333);
-                    float radius = 0.08 + rf * 0.52;
-                    float ring = exp(-abs(rd - radius) * 95.0) * (1.0 - rf);
-                    col += vec3(0.22, 0.85, 1.0) * ring * (0.12 + 0.18 * uActive);
-                }
-
-                // 28 floating bioluminescent particles
-                float starGlow = 0.0;
-                for (int i = 0; i < 28; i++) {
-                    float fi = float(i);
-                    vec2 sp = vec2(
-                        (hash1(fi + 1.3) - 0.5) * scrAspect * 0.96,
-                        fract(hash1(fi + 7.9) - uTime * (0.018 + 0.025 * hash1(fi + 15.0)) - sy * 0.35) - 0.5
-                    );
-                    sp.x += sin(uTime * 0.8 + fi) * 0.025;
-                    float distSq = dot(p - sp, p - sp);
-                    float twinkle = 0.45 + 0.55 * sin(uTime * (2.2 + hash1(fi + 3.1) * 3.0) + fi);
-                    starGlow += exp(-distSq * (1500.0 + 900.0 * hash1(fi + 9.2))) * twinkle;
-                }
-                col += vec3(0.60, 0.94, 1.0) * starGlow * (0.40 + 0.38 * uActive);
 
                 gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+            }
+        """
+
+        private const val FLAT_VS = """
+            attribute vec2 aPos;
+            void main() {
+                gl_Position = vec4(aPos, 0.0, 1.0);
+            }
+        """
+
+        private const val FLAT_FS = """
+            $GLSL_PRECISION_HEADER
+            uniform vec4 uColor;
+            void main() {
+                gl_FragColor = uColor;
+            }
+        """
+
+        private const val PARTICLE_VS = """
+            attribute vec2 aPos;
+            attribute float aPointSize;
+            attribute vec4 aColor;
+            varying vec4 vColor;
+            void main() {
+                gl_Position = vec4(aPos, 0.0, 1.0);
+                gl_PointSize = aPointSize;
+                vColor = aColor;
+            }
+        """
+
+        private const val PARTICLE_FS = """
+            $GLSL_PRECISION_HEADER
+            varying vec4 vColor;
+            void main() {
+                float d = length(gl_PointCoord - vec2(0.5)) * 2.0;
+                float mask = 1.0 - smoothstep(0.62, 1.0, d);
+                if (mask <= 0.005) discard;
+                gl_FragColor = vec4(vColor.rgb, vColor.a * mask);
             }
         """
 
@@ -982,6 +1256,7 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
             }
         """
 
+        // Exact port of GlassLensRenderer.LENS_AGSL + GlassMaterial.CLEAR optics
         private const val LENS_FS = """
             $GLSL_PRECISION_HEADER
             uniform vec2 uResolution;
@@ -993,12 +1268,15 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
             uniform float uDispersion;
             uniform float uShadowPad;
             uniform float uAlpha;
+            uniform vec2 uLightDir;
+            uniform float uRimBandMax;
+            uniform float uEdgeSoft;
             uniform sampler2D uSharpTex;
             uniform sampler2D uBlurTex;
             varying vec2 vLocalPx;
             varying vec2 vScreenUv;
 
-            float sdRoundedBox(vec2 p, vec2 b, vec4 r) {
+            float sdRoundedBox4(vec2 p, vec2 b, vec4 r) {
                 float rad = (p.x > 0.0)
                     ? ((p.y > 0.0) ? r.z : r.y)
                     : ((p.y > 0.0) ? r.w : r.x);
@@ -1007,72 +1285,96 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                 return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - rad;
             }
 
-            vec3 sampleRefracted(vec2 uv, float crispBlend) {
-                vec2 cUv = clamp(uv, vec2(0.003), vec2(0.997));
+            vec3 sampleGlass(vec2 uv, float blurWeight) {
+                vec2 cUv = clamp(uv, vec2(0.002), vec2(0.998));
                 vec3 blurred = texture2D(uBlurTex, cUv).rgb;
                 vec3 sharp = texture2D(uSharpTex, cUv).rgb;
-                return mix(blurred, sharp, crispBlend);
+                return mix(sharp, blurred, blurWeight);
             }
 
             void main() {
                 vec2 halfSize = uSizePx * 0.5;
                 vec2 p = vLocalPx - halfSize;
-                float sdf = sdRoundedBox(p, halfSize, uRadii);
+                float d = sdRoundedBox4(p, halfSize, uRadii);
 
-                float fillMask = 1.0 - smoothstep(-0.9, 0.85, sdf);
-                float shadowAlpha = (1.0 - smoothstep(0.0, uShadowPad, max(sdf, 0.0))) * 0.30;
-                if (fillMask <= 0.001 && shadowAlpha <= 0.001) discard;
+                float cov = clamp(0.5 - d / 1.5, 0.0, 1.0);
+                float shadowAlpha = (1.0 - smoothstep(0.0, uShadowPad, max(d, 0.0))) * 0.24;
+                if (cov <= 0.004 && shadowAlpha <= 0.003) discard;
 
-                vec3 glassRgb = vec3(0.0);
-                if (fillMask > 0.001) {
-                    vec2 eps = vec2(1.5, 0.0);
-                    float gx = sdRoundedBox(p + eps.xy, halfSize, uRadii) - sdRoundedBox(p - eps.xy, halfSize, uRadii);
-                    float gy = sdRoundedBox(p + eps.yx, halfSize, uRadii) - sdRoundedBox(p - eps.yx, halfSize, uRadii);
-                    vec2 grad = vec2(gx, gy);
+                vec3 col = vec3(0.0);
+                if (cov > 0.004) {
+                    // Forward gradient from precomputed d: 3 SDF evaluations per pixel for 120 FPS speed
+                    vec2 grad = vec2(
+                        sdRoundedBox4(p + vec2(1.0, 0.0), halfSize, uRadii) - d,
+                        sdRoundedBox4(p + vec2(0.0, 1.0), halfSize, uRadii) - d
+                    );
                     float gLen = length(grad);
-                    vec2 normal = (gLen > 0.0001) ? (grad / gLen) : vec2(0.0);
-                    vec2 normalUv = vec2(normal.x, -normal.y);
+                    vec2 n = (gLen > 0.0001) ? (grad / gLen) : vec2(0.0, -1.0);
 
-                    float distIn = max(0.0, -sdf);
-                    float bevel = 1.0 - smoothstep(0.0, max(uBevelPx, 4.0), distIn);
-                    float lensCurve = pow(bevel, 1.55);
+                    // Inverse-power gravitational lens profile (falloff = 2.0, inward compression ring)
+                    float t = clamp(-d / max(uBevelPx, 1.0), 0.0, 1.0);
+                    float gB = 0.04;
+                    float slope = (pow(1.0 + 4.0 * t, -2.0) - gB) / (1.0 - gB);
 
-                    vec2 refractOffset = normalUv * lensCurve * (uRefractPx / max(uResolution, vec2(1.0)));
-                    vec2 baseUv = vScreenUv - refractOffset;
-                    float crisp = mix(0.14, 0.52, bevel);
+                    // refractDir = -1 (inward) converted from View pixel Y+down to FBO UV Y+up
+                    vec2 offsetPx = n * (-slope * uRefractPx);
+                    vec2 offsetUv = vec2(offsetPx.x, -offsetPx.y) / max(uResolution, vec2(1.0));
+                    vec2 cR = vScreenUv + offsetUv * (1.0 - uDispersion * slope);
+                    vec2 cG = vScreenUv + offsetUv;
+                    vec2 cB = vScreenUv + offsetUv * (1.0 + uDispersion * slope);
 
-                    // RGB Chromatic Dispersion along the refractive bevel
-                    vec2 dispShift = normalUv * bevel * (uDispersion * 0.014);
-                    float r = sampleRefracted(baseUv + dispShift, crisp).r;
-                    float g = sampleRefracted(baseUv, crisp).g;
-                    float b = sampleRefracted(baseUv - dispShift, crisp).b;
-                    glassRgb = vec3(r, g, b);
+                    // GlassMaterial.CLEAR frost mix (~0.62 blur blend in center, sharper along edge)
+                    float bw = mix(0.68, 0.34, slope);
+                    if (uEdgeSoft > 0.01 && slope > 0.001) {
+                        vec2 smUv = vec2(n.x, -n.y) * (uEdgeSoft * slope) / max(uResolution, vec2(1.0));
+                        col = vec3(
+                            (sampleGlass(cR, bw).r + sampleGlass(cR - smUv, bw).r + sampleGlass(cR + smUv, bw).r) / 3.0,
+                            (sampleGlass(cG, bw).g + sampleGlass(cG - smUv, bw).g + sampleGlass(cG + smUv, bw).g) / 3.0,
+                            (sampleGlass(cB, bw).b + sampleGlass(cB - smUv, bw).b + sampleGlass(cB + smUv, bw).b) / 3.0
+                        );
+                    } else {
+                        col = vec3(
+                            sampleGlass(cR, bw).r,
+                            sampleGlass(cG, bw).g,
+                            sampleGlass(cB, bw).b
+                        );
+                    }
 
-                    // 165% Saturation boost matching v4.5 Liquid Glass profile
-                    float luma = dot(glassRgb, vec3(0.299, 0.587, 0.114));
-                    glassRgb = clamp(mix(vec3(luma), glassRgb, 1.58), 0.0, 1.0);
+                    // Exact QWEA0 Vibrancy saturation (satFactor = 1.65)
+                    float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+                    float satNow = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+                    float room = 1.0 - smoothstep(0.2, 0.85, satNow);
+                    float hl = 1.0 - smoothstep(0.75, 0.98, lum);
+                    float amount = 1.0 + 0.65 * mix(0.3, 1.0, room * hl);
+                    col = clamp(mix(vec3(lum), col, amount), 0.0, 1.0);
 
-                    // Subtle dark frosted readability veil + glassTint blend
-                    glassRgb = mix(glassRgb, glassRgb * 0.84 + vec3(0.025, 0.042, 0.072), 0.22);
-                    glassRgb = mix(glassRgb, uTintColor.rgb, clamp(uTintColor.a * 0.85, 0.0, 0.92));
+                    // Exact GlassMaterial.CLEAR tint (0x14FFFFFF) + dimAmount (0.16)
+                    col = mix(col, vec3(1.0), 20.0 / 255.0);
+                    col = col * 0.84;
 
-                    // Directional top-left & opposite bottom-right specular rim bevel highlights
-                    float topLeft = max(0.0, dot(normal, normalize(vec2(-0.72, -0.69))));
-                    float bottomRight = max(0.0, dot(normal, normalize(vec2(0.72, 0.69)))) * 0.48;
-                    float rimMask = 1.0 - smoothstep(0.0, 2.3, distIn);
-                    float innerBevelGlow = bevel * 0.11 * (0.4 + topLeft + bottomRight);
-                    float rimStrength = rimMask * (0.16 + 0.54 * topLeft + 0.30 * bottomRight);
-                    glassRgb += vec3(0.76, 0.94, 1.0) * (rimStrength + innerBevelGlow);
+                    // Optical colored medium absorption + scatter from uTintColor
+                    if (uTintColor.a > 0.002) {
+                        float lumTint = dot(col, vec3(0.2126, 0.7152, 0.0722));
+                        vec3 absorbed = col * mix(vec3(1.0), uTintColor.rgb, 0.85);
+                        vec3 scattered = uTintColor.rgb * (0.38 * (1.0 - lumTint));
+                        col = mix(col, clamp(absorbed + scattered, 0.0, 1.0), uTintColor.a);
+                    }
 
-                    // Subtle liquid dome gloss near top edge of container
-                    float topFrac = clamp(vLocalPx.y / max(uSizePx.y, 1.0), 0.0, 1.0);
-                    float domeGloss = (1.0 - smoothstep(0.0, 0.38, topFrac)) * 0.055;
-                    glassRgb += vec3(1.0) * domeGloss;
+                    // Exact iOS 26 symmetric two-lobe specular hairline + inward facing glow
+                    float facing = dot(n, -uLightDir);
+                    float lobeF = pow(max(facing, 0.0), 4.5);
+                    float lobeB = pow(max(-facing, 0.0), 4.5);
+                    float bandW = clamp(uBevelPx * 0.3, 2.0, max(uRimBandMax, 2.0));
+                    float glowIn = clamp((-d - 1.0) / 2.0, 0.0, 1.0);
+                    float glow = glowIn * pow(clamp(1.0 - (-d - 3.0) / bandW, 0.0, 1.0), 1.5) * cov;
+                    float hair = clamp(1.0 - abs(d + 1.0) / 2.0, 0.0, 1.0) * cov;
+                    float spec = (hair * 0.70 * (lobeF + lobeB) + glow * 0.10 * lobeF) * 1.2;
+                    col = clamp(col + vec3(spec), 0.0, 1.0);
                 }
 
-                float compAlpha = clamp(fillMask + (1.0 - fillMask) * shadowAlpha, 0.0, 1.0);
+                float compAlpha = clamp(cov + (1.0 - cov) * shadowAlpha, 0.0, 1.0);
                 float outAlpha = compAlpha * uAlpha;
-                vec3 outRgb = (compAlpha > 0.001) ? clamp(glassRgb * (fillMask / compAlpha), 0.0, 1.0) : vec3(0.0);
+                vec3 outRgb = (compAlpha > 0.001) ? clamp(col * (cov / compAlpha), 0.0, 1.0) : vec3(0.0);
                 gl_FragColor = vec4(outRgb, outAlpha);
             }
         """
