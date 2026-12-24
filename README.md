@@ -1,11 +1,12 @@
-# QCY Seal Booster (v5.5)
+# QCY Seal Booster (v5.6)
 
-Android DSP Acoustic Seal, **120 FPS Zero-Lag Scroll + Unified AGSL & OpenGL ES 2.0/3.0 `v4.5` Liquid Glass**, **Spotify-Style Local Playlists**, **Real Stereo Schroeder Slowed + Reverb (`0.25x–5.0x`)**, **Auto Background Song Detector**, and **up to 1000% Clean Boost** on AMOLED Pure Black for **QCY H3 Lite** over-ear Bluetooth headphones.
+Android DSP Acoustic Seal, **Crash-Proof 120 FPS Unified AGSL & OpenGL ES 2.0/3.0 `v4.5` Liquid Glass**, **Spotify-Style Local Playlists**, **Real Stereo Schroeder Slowed + Reverb (`0.25x–5.0x`)**, **Auto Background Song Detector**, and **up to 1000% Clean Boost** on AMOLED Pure Black for **QCY H3 Lite** over-ear Bluetooth headphones.
 
 ## Versions & Releases
-- **v5.5.0 (Latest)**:
-  - **120 FPS Scroll Fix (Eliminates 120 -> 15 FPS Scroll Drop)**: Replaces recursive `ScrollEdgeBlurView` (`rootStage.draw()` x2 + 4x `46px` RenderEffect blurs + 4x `saveLayer` per scroll pixel) with hardware-composited GPU gradient edge scrims (`bg_scroll_edge_top` / `bg_scroll_edge_bottom`).
-  - **Zero Offscreen Scroll Invalidations & Cached Layout Bounds**: Unregisters `backdropSource` (`OnScrollChangedListener`) for off-screen widgets and on Android 11 OpenGL ES, removes mass `ChipGroup`/`ListGroup` toggles, and caches view bounds on layout so scrolling executes pure float math (`< 0.02 ms`).
+- **v5.6.0 (Latest)**:
+  - **Fix 2-Second Crash on Switch Toggle / App Switch**: Replaces `LiquidGlassToast`'s floating `WindowStackBackdrop` (`DecorView.draw()` + `2000ms` dismiss crash) with clean native `Toast`, synchronizes `GlLiquidGlassStageView.onSurfaceTextureDestroyed` with `GLRenderThread` `eglSurface` teardown, prevents album-art bitmap recycling races, defers `OnGlobalLayoutListener` cache rebuilds outside `performTraversals()`, and guards `BoostForegroundService` foreground/notification transitions.
+- **v5.5.0**:
+  - Fixed 120 -> 15 FPS scroll drop by replacing `ScrollEdgeBlurView` with GPU gradients & caching layout bounds (`QCY-Seal-Booster-v5.5.apk` preserved).
 - **v5.4.0**:
   - Locked 120 Hz `preferredDisplayModeId`, Choreographer VSync backdrop, and exact Android 11 `GlLiquidGlassStageView` optics (`QCY-Seal-Booster-v5.4.apk` preserved).
 - **v5.3.0**:

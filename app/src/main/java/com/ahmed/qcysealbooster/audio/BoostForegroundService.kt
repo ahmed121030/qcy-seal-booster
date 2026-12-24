@@ -138,9 +138,12 @@ class BoostForegroundService : Service() {
 
         serviceScope.launch {
             BoostRepository.settings.collectLatest { settings ->
-                syncAllEngines(settings)
-                testPlayer.updateLiveSettings(settings)
-                updateNotificationIfNeeded()
+                try {
+                    syncAllEngines(settings)
+                    testPlayer.updateLiveSettings(settings)
+                    updateNotificationIfNeeded()
+                } catch (_: Throwable) {
+                }
             }
         }
     }
@@ -445,25 +448,34 @@ class BoostForegroundService : Service() {
     }
 
     private fun ensureForeground() {
-        val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ServiceCompat.startForeground(
-                this,
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        try {
+            val notification = buildNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceCompat.startForeground(
+                    this,
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (_: Throwable) {
         }
     }
 
     private fun stopForegroundCompat() {
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        try {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        } catch (_: Throwable) {
+        }
     }
 
     private fun updateNotificationIfNeeded() {
-        notificationManager.notify(NOTIFICATION_ID, buildNotification())
+        try {
+            notificationManager.notify(NOTIFICATION_ID, buildNotification())
+        } catch (_: Throwable) {
+        }
     }
 
     private fun createNotificationChannel() {
@@ -553,9 +565,20 @@ class BoostForegroundService : Service() {
         const val EXTRA_TRACK_ID = "extra_track_id"
         const val EXTRA_PLAYLIST_ID = "extra_playlist_id"
 
+        private fun startForegroundSafe(context: Context, intent: Intent) {
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (_: Throwable) {
+                try {
+                    context.startService(intent)
+                } catch (_: Throwable) {
+                }
+            }
+        }
+
         fun sendAction(context: Context, action: String) {
             val intent = Intent(context, BoostForegroundService::class.java).setAction(action)
-            ContextCompat.startForegroundService(context, intent)
+            startForegroundSafe(context, intent)
         }
 
         fun playCustomTrack(context: Context, uri: Uri, label: String) {
@@ -563,7 +586,7 @@ class BoostForegroundService : Service() {
                 .setAction(ACTION_SET_CUSTOM_TRACK)
                 .putExtra(EXTRA_TRACK_URI, uri.toString())
                 .putExtra(EXTRA_TRACK_LABEL, label)
-            ContextCompat.startForegroundService(context, intent)
+            startForegroundSafe(context, intent)
         }
 
         fun playQueueTrack(context: Context, trackId: Long, playlistId: String) {
@@ -571,14 +594,14 @@ class BoostForegroundService : Service() {
                 .setAction(ACTION_PLAY_QUEUE_TRACK)
                 .putExtra(EXTRA_TRACK_ID, trackId)
                 .putExtra(EXTRA_PLAYLIST_ID, playlistId)
-            ContextCompat.startForegroundService(context, intent)
+            startForegroundSafe(context, intent)
         }
 
         fun playPlaylist(context: Context, playlistId: String) {
             val intent = Intent(context, BoostForegroundService::class.java)
                 .setAction(ACTION_PLAYLIST_PLAY_ALL)
                 .putExtra(EXTRA_PLAYLIST_ID, playlistId)
-            ContextCompat.startForegroundService(context, intent)
+            startForegroundSafe(context, intent)
         }
     }
 }

@@ -58,7 +58,6 @@ import com.example.liquidglass.GlassMaterial
 import com.example.liquidglass.LiquidGlassButton
 import com.example.liquidglass.LiquidGlassChip
 import com.example.liquidglass.LiquidGlassListItem
-import com.example.liquidglass.LiquidGlassToast
 import com.example.liquidglass.LiquidGlassView
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -93,6 +92,17 @@ class MainActivity : AppCompatActivity() {
     private var lastViewportScrollY = Int.MIN_VALUE
     private var lastViewportHScrollX = Int.MIN_VALUE
     private var detectedDisplayHz = 60
+    private var activeToast: Toast? = null
+    private val postLayoutSyncRunnable = Runnable {
+        if (isFinishing || isDestroyed) return@Runnable
+        glassCacheDirty = true
+        glQuadsDirty = true
+        if (isUsingGlPipeline()) {
+            syncGlGlassQuads()
+        } else if (BoostRepository.settings.value.liquidGlassEnabled) {
+            updateVisibleGlassViewport()
+        }
+    }
 
     private data class CachedGlassEntry(
         val view: LiquidGlassView,
@@ -148,6 +158,7 @@ class MainActivity : AppCompatActivity() {
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
         )
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        installCrashRecorder()
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         requestMaxRefreshRate()
@@ -206,6 +217,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        binding.rootStage.removeCallbacks(postLayoutSyncRunnable)
+        activeToast?.cancel()
+        activeToast = null
         preDrawListener?.let { listener ->
             if (binding.rootStage.viewTreeObserver.isAlive) {
                 binding.rootStage.viewTreeObserver.removeOnPreDrawListener(listener)
@@ -421,11 +435,8 @@ class MainActivity : AppCompatActivity() {
         val layoutListener = ViewTreeObserver.OnGlobalLayoutListener {
             glassCacheDirty = true
             glQuadsDirty = true
-            if (isUsingGlPipeline()) {
-                syncGlGlassQuads()
-            } else if (BoostRepository.settings.value.liquidGlassEnabled) {
-                updateVisibleGlassViewport()
-            }
+            binding.rootStage.removeCallbacks(postLayoutSyncRunnable)
+            binding.rootStage.post(postLayoutSyncRunnable)
         }
         globalLayoutListener = layoutListener
         binding.contentContainer.viewTreeObserver.addOnGlobalLayoutListener(layoutListener)
@@ -1421,6 +1432,10 @@ class MainActivity : AppCompatActivity() {
                     append("Tip: لو الأغنية شغالة من قبل البرنامج اضغط زر Sync فوق عشان يلقط الـ Session فوراً.")
                 }
             }
+            lastRecordedCrash?.let { crash ->
+                appendLine()
+                append("PrevCrash: $crash")
+            }
         }.trimEnd()
         binding.tvDiagnostics.text = diagText
     }
@@ -1690,13 +1705,33 @@ class MainActivity : AppCompatActivity() {
         glassCacheDirty = true
     }
 
+    private var lastRecordedCrash: String? = null
+
+    private fun installCrashRecorder() {
+        try {
+            val file = java.io.File(filesDir, "last_crash.txt")
+            if (file.exists()) {
+                lastRecordedCrash = file.readText().take(400).takeIf { it.isNotBlank() }
+                file.delete()
+            }
+            val prev = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                try {
+                    val msg = "${thread.name}: ${throwable.stackTraceToString().take(1200)}"
+                    java.io.File(filesDir, "last_crash.txt").writeText(msg)
+                } catch (_: Throwable) {
+                }
+                prev?.uncaughtException(thread, throwable)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     private fun showGlassToast(message: String) {
         try {
-            if (BoostRepository.settings.value.liquidGlassEnabled) {
-                LiquidGlassToast.makeText(this, message, LiquidGlassToast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-            }
+            // Avoid LiquidGlassToast's second Window + DecorView.draw() which crashes after its 2s hide timer on scroll/GL stages.
+            activeToast?.cancel()
+            activeToast = Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).also { it.show() }
         } catch (_: Throwable) {
         }
     }

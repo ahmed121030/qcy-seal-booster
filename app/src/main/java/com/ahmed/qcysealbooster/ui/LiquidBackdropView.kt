@@ -173,7 +173,6 @@ class LiquidBackdropView @JvmOverloads constructor(
         stopLoop()
         synchronized(bufferLock) {
             for (i in overlayBuffers.indices) {
-                overlayBuffers[i]?.recycle()
                 overlayBuffers[i] = null
                 overlayCanvases[i] = null
             }

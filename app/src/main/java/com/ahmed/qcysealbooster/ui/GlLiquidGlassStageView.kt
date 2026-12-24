@@ -115,6 +115,7 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
     private var surfaceWidth = 0
     private var surfaceHeight = 0
     private var surfaceChanged = false
+    private var glSurfaceClearedAck = true
 
     private var glThread: GlRenderThread? = null
 
@@ -206,13 +207,9 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
         }
 
         synchronized(lock) {
-            val prev = pendingArtBitmap
             pendingArtBitmap = scaledCopy
             pendingArtClear = (scaledCopy == null)
             pendingArtAspect = aspect
-            if (prev != null && !prev.isRecycled && prev !== bitmap) {
-                prev.recycle()
-            }
             lock.notifyAll()
         }
     }
@@ -260,6 +257,16 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
             surfaceHeight = 0
             surfaceChanged = true
             lock.notifyAll()
+            val deadline = SystemClock.uptimeMillis() + 350L
+            while (!glSurfaceClearedAck && glThread?.isAlive == true) {
+                val rem = deadline - SystemClock.uptimeMillis()
+                if (rem <= 0L) break
+                try {
+                    lock.wait(rem)
+                } catch (_: InterruptedException) {
+                    break
+                }
+            }
         }
         return true
     }
@@ -282,7 +289,6 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
         }
         glThread = null
         synchronized(lock) {
-            pendingArtBitmap?.let { if (!it.isRecycled) it.recycle() }
             pendingArtBitmap = null
         }
     }
@@ -432,6 +438,11 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
 
                 synchronized(lock) {
                     while (!shouldExit && (surfaceTextureRef == null || !stageEnabled || windowPaused || surfaceWidth <= 0 || surfaceHeight <= 0)) {
+                        if (eglSurface != EGL14.EGL_NO_SURFACE) {
+                            destroyWindowSurface()
+                        }
+                        glSurfaceClearedAck = true
+                        lock.notifyAll()
                         lock.wait()
                     }
                     if (shouldExit) return
@@ -445,6 +456,7 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                         surfaceChanged = false
                         needsSurfaceRecreate = true
                     }
+                    glSurfaceClearedAck = false
 
                     localArt = pendingArtBitmap
                     pendingArtBitmap = null
@@ -486,9 +498,11 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                 if (clearArt) {
                     hasArtTex = false
                 }
-                if (localArt != null) {
-                    uploadAlbumArt(localArt!!, localArtAspect)
-                    if (!localArt!!.isRecycled) localArt!!.recycle()
+                if (localArt != null && !localArt!!.isRecycled) {
+                    try {
+                        uploadAlbumArt(localArt!!, localArtAspect)
+                    } catch (_: Throwable) {
+                    }
                 }
 
                 val nowMs = SystemClock.uptimeMillis()
@@ -509,8 +523,17 @@ class GlLiquidGlassStageView @JvmOverloads constructor(
                     0.26f
                 }
 
-                renderFrame(curW, curH, tSec, pulse, amoledFlag, localCount)
-                EGL14.eglSwapBuffers(eglDisplay, eglSurface)
+                val canRender = synchronized(lock) {
+                    surfaceTextureRef != null && stageEnabled && !windowPaused && !surfaceChanged
+                }
+                if (!canRender) continue
+                try {
+                    renderFrame(curW, curH, tSec, pulse, amoledFlag, localCount)
+                    EGL14.eglSwapBuffers(eglDisplay, eglSurface)
+                } catch (_: Throwable) {
+                    destroyWindowSurface()
+                    continue
+                }
 
                 fpsFrames++
                 val nowNs = System.nanoTime()
