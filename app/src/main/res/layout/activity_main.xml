@@ -1637,16 +1637,22 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <!-- iOS 26 Progressive Scroll Edge Blur -->
-    <com.example.liquidglass.ScrollEdgeBlurView
+    <!-- Hardware-accelerated 120 FPS top & bottom scroll edge fade (0 recursive capture overhead) -->
+    <View
         android:id="@+id/scrollEdgeTop"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_gravity="top" />
+        android:layout_height="40dp"
+        android:layout_gravity="top"
+        android:background="@drawable/bg_scroll_edge_top"
+        android:clickable="false"
+        android:focusable="false" />
 
-    <com.example.liquidglass.ScrollEdgeBlurView
+    <View
         android:id="@+id/scrollEdgeBottom"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_gravity="bottom" />
+        android:layout_height="36dp"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_scroll_edge_bottom"
+        android:clickable="false"
+        android:focusable="false" />
 </FrameLayout>
