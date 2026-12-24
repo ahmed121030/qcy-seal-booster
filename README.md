@@ -1,12 +1,13 @@
-# QCY Seal Booster (v5.6)
+# QCY Seal Booster (v5.7)
 
-Android DSP Acoustic Seal, **Crash-Proof 120 FPS Unified AGSL & OpenGL ES 2.0/3.0 `v4.5` Liquid Glass**, **Spotify-Style Local Playlists**, **Real Stereo Schroeder Slowed + Reverb (`0.25x–5.0x`)**, **Auto Background Song Detector**, and **up to 1000% Clean Boost** on AMOLED Pure Black for **QCY H3 Lite** over-ear Bluetooth headphones.
+Android DSP Acoustic Seal, **Crash-Free 120 FPS Smooth-Scroll Unified AGSL & OpenGL ES 2.0/3.0 `v4.5` Liquid Glass**, **Spotify-Style Local Playlists**, **Real Stereo Schroeder Slowed + Reverb (`0.25x–5.0x`)**, **Auto Background Song Detector**, and **up to 1000% Clean Boost** on AMOLED Pure Black for **QCY H3 Lite** over-ear Bluetooth headphones.
 
 ## Versions & Releases
-- **v5.6.0 (Latest)**:
-  - **Fix 2-Second Crash on Switch Toggle / App Switch**: Replaces `LiquidGlassToast`'s floating `WindowStackBackdrop` (`DecorView.draw()` + `2000ms` dismiss crash) with clean native `Toast`, synchronizes `GlLiquidGlassStageView.onSurfaceTextureDestroyed` with `GLRenderThread` `eglSurface` teardown, prevents album-art bitmap recycling races, defers `OnGlobalLayoutListener` cache rebuilds outside `performTraversals()`, and guards `BoostForegroundService` foreground/notification transitions.
-- **v5.5.0**:
-  - Fixed 120 -> 15 FPS scroll drop by replacing `ScrollEdgeBlurView` with GPU gradients & caching layout bounds (`QCY-Seal-Booster-v5.5.apk` preserved).
+- **v5.7.0 (Latest)**:
+  - **Fix Scroll Crash (`RenderNode` Parent Fallback)**: Eliminates the `backdropSource = null` scroll transition under `NATIVE_AGSL_33`, which caused `LiquidGlassView.backdropView` to fall back to its `parent` container (`contentContainer` / `card`) and crash on scroll when cards crossed viewport boundaries (`Screen_Recording` bug). Keeps `backdropSource = liquidBackdrop` permanently on Android 13+ while throttling offscreen views via `enableDynamicBackground = false` + `cachedGlassEntries`.
+  - Surfaces any caught `last_crash.txt` report cleanly in a startup dialog + Diagnostics.
+- **v5.6.0**:
+  - Replaced `LiquidGlassToast` (`2000ms` window crash), synchronized `GlLiquidGlassStageView` surface teardown, and guarded FGS transitions (`QCY-Seal-Booster-v5.6.apk` preserved).
 - **v5.4.0**:
   - Locked 120 Hz `preferredDisplayModeId`, Choreographer VSync backdrop, and exact Android 11 `GlLiquidGlassStageView` optics (`QCY-Seal-Booster-v5.4.apk` preserved).
 - **v5.3.0**:

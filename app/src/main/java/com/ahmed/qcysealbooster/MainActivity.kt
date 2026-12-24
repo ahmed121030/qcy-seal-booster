@@ -162,6 +162,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         requestMaxRefreshRate()
+        showLastCrashIfAny()
 
         applyEdgeToEdgePadding()
         setupLiquidGlassSystem()
@@ -584,7 +585,6 @@ class MainActivity : AppCompatActivity() {
         val stageH = binding.rootStage.height.toFloat().coerceAtLeast(1f)
         val scrollY = binding.scrollRoot.scrollY.toFloat()
         val hScrollX = binding.scrollLocalSongs.scrollX.toFloat()
-        val preloadPad = 240f
 
         var activeCount = 0
         var total = 0
@@ -600,9 +600,8 @@ class MainActivity : AppCompatActivity() {
             if (onScreen) activeCount++
 
             if (useNativeDynamic) {
-                val nearScreen = inHoriz && (bottom > -preloadPad && top < stageH + preloadPad)
-                // Only keep backdropScrollListener attached near/inside screen -> eliminates ~40 offscreen invalidations during scroll.
-                setBackdropSourceIfChanged(entry.view, if (nearScreen) binding.liquidBackdrop else null)
+                // Keep backdropSource attached to liquidBackdrop so QWEA0 never falls back to parent container capture (RenderNode recursion crash).
+                setBackdropSourceIfChanged(entry.view, binding.liquidBackdrop)
                 setGlassDynamicIfChanged(entry.view, onScreen)
             }
         }
@@ -689,6 +688,7 @@ class MainActivity : AppCompatActivity() {
                 view.setLayerType(View.LAYER_TYPE_NONE, null)
             }
             GlassRenderData.PipelineMode.NATIVE_AGSL_33 -> {
+                view.backdropSource = binding.liquidBackdrop
                 view.setWillNotDraw(false)
                 view.setLayerType(View.LAYER_TYPE_HARDWARE, null)
                 view.accessibilityMode = GlassAccessibilityMode.FORCE_FULL
@@ -1724,6 +1724,21 @@ class MainActivity : AppCompatActivity() {
                 prev?.uncaughtException(thread, throwable)
             }
         } catch (_: Throwable) {
+        }
+    }
+
+    private fun showLastCrashIfAny() {
+        val crash = lastRecordedCrash ?: return
+        binding.rootStage.post {
+            if (isFinishing || isDestroyed) return@post
+            try {
+                AlertDialog.Builder(this)
+                    .setTitle("Previous Crash Report")
+                    .setMessage(crash)
+                    .setPositiveButton("OK", null)
+                    .show()
+            } catch (_: Throwable) {
+            }
         }
     }
 
