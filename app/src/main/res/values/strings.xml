@@ -1,4 +1,141 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">QCY Seal Booster</string>
+    <string name="output_checking">Checking audio output…</string>
+    <string name="switch_on">ON</string>
+    <string name="switch_off">OFF</string>
+    <string name="btn_guide_desc">Studio guide &amp; privacy</string>
+
+    <string name="bg_detector_badge">AUTO NOW-PLAYING SYNC</string>
+    <string name="bg_detector_prompt_title">Play any song in Spotify or YouTube Music</string>
+    <string name="bg_detector_prompt_sub">Optional local session sync displays track cover &amp; live backdrop waves</string>
+    <string name="bg_enable_auto_detect">Connect Music Apps (Optional)</string>
+    <string name="bg_detector_missing_perm">AUTO NOW-PLAYING SYNC (OPTIONAL ACCESS)</string>
+    <string name="bg_detector_ready_badge">NOW-PLAYING SYNC READY • LISTENING</string>
+    <string name="bg_detector_waiting_title">Play any track in your music app…</string>
+    <string name="bg_detector_waiting_sub">Track title, album art, and reactive backdrop will appear here</string>
+    <string name="bg_prev">Prev</string>
+    <string name="bg_play_pause">Play / Pause</string>
+    <string name="bg_next">Next</string>
+    <string name="bg_sync">Sync</string>
+    <string name="bg_play_matched_local">Play Saved Copy in Slowed + Reverb</string>
+    <string name="bg_synced_toast">Synced background audio hook</string>
+
+    <string name="btn_ocean_activate">Ocean Seal 100%</string>
+    <string name="btn_ab_hold">Hold: Compare A/B</string>
+    <string name="btn_ab_holding">BYPASS (ORIGINAL)</string>
+    <string name="btn_ab_hint_toast">Press and hold while music plays to compare Original vs Ocean Studio</string>
+    <string name="btn_kill_off">Kill Off</string>
+    <string name="toast_boost_killed">DSP bypassed &amp; stopped</string>
+
+    <string name="slider_boost_label">Clean Loudness Gain</string>
+    <string name="slider_depth_label">Ocean Depth Immersion</string>
+    <string name="slider_bass_label">Sub-Bass Weight</string>
+    <string name="slider_immersion_label">3D Spatial Surround</string>
+    <string name="slider_speed_label">Playback Speed (Slowed / Nightcore)</string>
+    <string name="slider_reverb_label">Stereo Ocean Hall Reverb</string>
+    <string name="slider_eq_sub_label">Sub Weight (45 Hz)</string>
+    <string name="slider_eq_punch_label">Kick Softness (80 Hz)</string>
+    <string name="slider_eq_warmth_label">Liquid Body (140 Hz)</string>
+    <string name="slider_eq_vocals_label">Vocal Core (1 kHz)</string>
+    <string name="slider_eq_air_label">Ocean Silk (Highs)</string>
+
+    <string name="playlist_default_title">All Phone Songs</string>
+    <string name="playlist_subtitle_ready">Playlist Hub • Slowed + Reverb Ready</string>
+    <string name="playlist_play_all_icon">▶</string>
+    <string name="playlist_pause_all_icon">⏸</string>
+    <string name="playlist_new">+ New Playlist</string>
+    <string name="playlist_shuffle_off">Shuffle: OFF</string>
+    <string name="playlist_shuffle_on">Shuffle: ON</string>
+    <string name="playlist_edit">Edit</string>
+    <string name="playlist_delete">Del</string>
+    <string name="playlist_search_hint">Search local songs or artists…</string>
+    <string name="playlist_now_default">Playing Track</string>
+    <string name="playlist_prev">Prev</string>
+    <string name="playlist_pause">Pause</string>
+    <string name="playlist_play">Play</string>
+    <string name="playlist_next">Next</string>
+    <string name="playlist_loop_all">Loop: All</string>
+    <string name="playlist_loop_one">Loop: 1</string>
+    <string name="playlist_loop_off">Loop: Off</string>
+    <string name="playlist_empty_permission">Tap Scan Phone Songs below (or ▶) to load your local audio tracks into playlists</string>
+    <string name="playlist_empty_custom">This playlist is empty — tap + next to any song in All Phone Songs or tap Edit above</string>
+    <string name="playlist_empty_search">No matching local songs found</string>
+
+    <string name="studio_slowed_title">Slowed + Reverb &amp; Night Player</string>
+    <string name="studio_scan_songs">Scan Phone Songs (1-Tap)</string>
+    <string name="studio_slowed_pitch">Link Pitch to Speed (Classic Slowed Tone)</string>
+    <string name="studio_play_track">Play Track</string>
+    <string name="studio_stop_track">Stop</string>
+    <string name="studio_browse">Browse</string>
+    <string name="studio_reset_speed">1.0x</string>
+
+    <string name="sleep_timer_title">Sleep Timer</string>
+    <string name="sleep_timer_off">Off</string>
+    <string name="sleep_timer_15m">15m</string>
+    <string name="sleep_timer_30m">30m</string>
+    <string name="sleep_timer_45m">45m</string>
+    <string name="sleep_timer_60m">60m</string>
+    <string name="sleep_timer_active_fmt">Sleep in %1$02d:%2$02d</string>
+    <string name="sleep_timer_toast_set">Sleep timer set for %d min (smooth fade-out)</string>
+    <string name="sleep_timer_toast_off">Sleep timer cancelled</string>
+
+    <string name="presets_title">Acoustic Modes &amp; Device Calibration</string>
+    <string name="preset_ocean_title">Ocean Depth</string>
+    <string name="preset_ocean_sub">Submerged warm acoustics — deep chest weight with silky softened highs</string>
+    <string name="preset_slowed_title">Slowed + Reverb</string>
+    <string name="preset_slowed_sub">Dreamy slowed pitch with wide stereo ocean hall reverb for your playlists</string>
+    <string name="preset_seal_title">Hand-Press Seal</string>
+    <string name="preset_seal_sub">Simulates tight ear-cup isolation with close, punchy sub-bass resonance</string>
+    <string name="preset_subtle_title">Invisible Sub Weight</string>
+    <string name="preset_subtle_sub">Clean low-end weight that stays deep without muddying vocals</string>
+    <string name="preset_loud_title">Max Clean Gain</string>
+    <string name="preset_loud_sub">High headroom loudness with soft-cushion limiter preventing buzz &amp; clipping</string>
+    <string name="preset_custom_title">Custom EQ</string>
+    <string name="preset_custom_sub">Full manual control over all 5 frequency zones, speed, and reverb</string>
+
+    <string name="profile_section_label">Listening Device Calibration</string>
+    <string name="profile_over_ear_title">Over-Ear ANC</string>
+    <string name="profile_over_ear_hint">Tuned for closed-back &amp; ANC over-ear headphones</string>
+    <string name="profile_in_ear_title">In-Ear / TWS</string>
+    <string name="profile_in_ear_hint">Smooths ear-canal harshness while boosting warm sub-seal</string>
+    <string name="profile_speaker_title">Speaker / AUX</string>
+    <string name="profile_speaker_hint">Trims tiny-speaker rumble while boosting clear loudness &amp; punch</string>
+    <string name="profile_studio_title">Studio Flat</string>
+    <string name="profile_studio_hint">Balanced neutral curve for critical reference listening</string>
+
+    <string name="eq_title">Warmth &amp; Seal Tuning</string>
+    <string name="eq_subtitle">Sub-30Hz rumble trimmed to prevent buzz; sharp sibilance smoothed for long sessions</string>
+
+    <string name="opt_liquid_glass">120 FPS Liquid Glass Engine (Disable for battery saver)</string>
+    <string name="opt_amoled">AMOLED Pure Black Mode (#000000 OLED)</string>
+    <string name="opt_limiter">Soft Cushion Limiter (Anti-Distortion Guard)</string>
+    <string name="opt_overdrive">Extra Drive Boost (Optional higher punch)</string>
+    <string name="opt_global_mix">Global System Mix (Session 0 + Streaming Apps)</string>
+
+    <string name="btn_bluetooth">Bluetooth</string>
+    <string name="btn_dev_options">Dev Options</string>
+    <string name="btn_sound_fx">Sound FX</string>
+
+    <string name="ad_pass_title">Ad-Free Listening Pass (No Popups)</string>
+    <string name="ad_pass_desc_idle">We never show annoying popup ads. Watch 1 short optional video to hide the bottom banner for 2 hours.</string>
+    <string name="ad_pass_desc_active">Ad-Free Pass Active • %s remaining (bottom banner hidden)</string>
+    <string name="ad_pass_btn_unlock">Unlock 2h Ad-Free</string>
+    <string name="ad_pass_btn_active">Ad-Free Active</string>
+    <string name="ad_pass_loading">Preparing reward video, tap again in a moment…</string>
+    <string name="ad_pass_unlocked_toast">2-Hour Ad-Free Pass unlocked! Enjoy clean ocean bass.</string>
+
+    <string name="legal_privacy_policy">Privacy Policy</string>
+    <string name="legal_ad_consent">Ad Privacy</string>
+    <string name="legal_licenses">Open Source</string>
+    <string name="legal_share">Share App</string>
+
+    <string name="disclosure_notif_title">Optional Now-Playing Access</string>
+    <string name="disclosure_notif_body">Ocean Bass Studio uses Android Notification Access strictly on-device to read the currently playing track name, artist, and album cover from media players (like Spotify or YouTube Music).\n\n• Zero messages, personal alerts, or notifications are read or stored.\n• Zero data is ever uploaded to any server.\n• Completely optional — you can skip this and use Global Bass Boost &amp; Local Playlists without it.</string>
+    <string name="disclosure_notif_continue">Open Settings</string>
+    <string name="disclosure_notif_skip">Skip (Use Without)</string>
+
+    <string name="onboarding_title">Welcome to Ocean Bass Studio</string>
+    <string name="onboarding_body">Engineered for deep, distortion-free sound with a true 120 FPS Liquid Glass interface:\n\n1. Choose your headphone or speaker profile below.\n2. Toggle ON at the top and hold "Compare A/B" anytime to hear the difference vs stock audio.\n3. Use Slowed + Reverb &amp; Playlists for local songs or stream with Global System Mix.</string>
+    <string name="onboarding_choose_profile">Quick Setup — What are you listening on?</string>
+    <string name="onboarding_done">Start Listening</string>
 </resources>

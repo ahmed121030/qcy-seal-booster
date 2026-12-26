@@ -2,6 +2,7 @@ package com.ahmed.qcysealbooster
 
 import com.ahmed.qcysealbooster.audio.LocalMusicScanner
 import com.ahmed.qcysealbooster.audio.StereoReverbDsp
+import com.ahmed.qcysealbooster.model.AcousticProfile
 import com.ahmed.qcysealbooster.model.BoostPreset
 import com.ahmed.qcysealbooster.model.BoostSettings
 import com.ahmed.qcysealbooster.model.PlaylistRepeatMode
@@ -182,5 +183,18 @@ class BoostSettingsTest {
         val ys = FloatArray(16)
         ParallelGlassCoordinator.computeSineWaveY(16, 10f, 24f, 6f, 0.05f, 0f, ys)
         assertEquals(24f, ys[0], 0.001f)
+    }
+
+    @Test
+    fun `acoustic device calibration profiles trim speaker rumble and lift ear-bud seal`() {
+        val overEar = BoostSettings(acousticProfile = AcousticProfile.OVER_EAR_ANC).resolveTenBandGainsDb()
+        val speaker = BoostSettings(acousticProfile = AcousticProfile.PHONE_SPEAKER).resolveTenBandGainsDb()
+        val inEar = BoostSettings(acousticProfile = AcousticProfile.IN_EAR_TWS).resolveTenBandGainsDb()
+
+        assertTrue("Speaker profile must trim sub-bass vs over-ear", speaker[1] < overEar[1])
+        assertTrue("Speaker profile must boost vocal clarity vs over-ear", speaker[6] > overEar[6])
+        assertTrue("In-ear profile must soften upper canal harshness vs over-ear", inEar[7] < overEar[7])
+        assertTrue("AcousticProfile resolves safely from unknown id", AcousticProfile.fromId("unknown") == AcousticProfile.OVER_EAR_ANC)
+        assertTrue("Quad buffer handles expanded studio cards", GlassRenderData.MAX_GLASS_QUADS >= 96)
     }
 }

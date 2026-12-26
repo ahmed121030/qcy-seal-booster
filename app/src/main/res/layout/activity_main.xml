@@ -77,9 +77,9 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:letterSpacing="0.02"
-                            android:text="QCY Seal"
+                            android:text="@string/header_brand_title"
                             android:textColor="@color/text_primary"
-                            android:textSize="22sp"
+                            android:textSize="21sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -87,16 +87,36 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Checking audio output..."
+                            android:text="@string/output_checking"
                             android:textColor="#9AF4FF"
                             android:textSize="12sp" />
                     </LinearLayout>
+
+                    <com.example.liquidglass.LiquidGlassButton
+                        android:id="@+id/btnGuidePrivacy"
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        android:layout_marginEnd="8dp"
+                        android:contentDescription="@string/btn_guide_desc"
+                        android:text="\?"
+                        android:textColor="#9AF4FF"
+                        android:textSize="15sp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="10dp"
+                        app:blurAmount="0.04"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.24"
+                        app:glassMaterial="clear"
+                        app:glassTint="#24FFFFFF"
+                        app:refractionHeight="8dp"
+                        app:sensorHighlight="true" />
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/switchMaster"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="ON"
+                        android:text="@string/switch_on"
                         android:textColor="@color/text_primary" />
                 </LinearLayout>
             </com.example.liquidglass.LiquidGlassView>
@@ -155,7 +175,7 @@
                                 android:id="@+id/tvBgAppBadge"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="AUTO BACKGROUND DETECTOR"
+                                android:text="@string/bg_detector_badge"
                                 android:textColor="#8AF2FF"
                                 android:textSize="10.5sp"
                                 android:textStyle="bold" />
@@ -166,7 +186,7 @@
                                 android:layout_height="wrap_content"
                                 android:ellipsize="end"
                                 android:maxLines="1"
-                                android:text="شغّل أي أغنية في Spotify أو YouTube"
+                                android:text="@string/bg_detector_prompt_title"
                                 android:textColor="@color/text_primary"
                                 android:textSize="15sp"
                                 android:textStyle="bold" />
@@ -177,7 +197,7 @@
                                 android:layout_height="wrap_content"
                                 android:ellipsize="end"
                                 android:maxLines="1"
-                                android:text="البرنامج بيلقط الأغنية وصورتها تلقائياً"
+                                android:text="@string/bg_detector_prompt_sub"
                                 android:textColor="@color/text_secondary"
                                 android:textSize="12sp" />
                         </LinearLayout>
@@ -189,7 +209,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="44dp"
                         android:layout_marginTop="12dp"
-                        android:text="تفعيل معرفة الأغاني تلقائياً (1-Tap)"
+                        android:text="@string/bg_enable_auto_detect"
                         android:textColor="#FFFFFF"
                         android:textSize="13sp"
                         app:adaptiveTint="false"
@@ -219,7 +239,7 @@
                             android:layout_height="40dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
-                            android:text="Prev"
+                            android:text="@string/bg_prev"
                             android:textColor="#FFFFFF"
                             android:textSize="12sp"
                             app:adaptiveTint="false"
@@ -238,7 +258,7 @@
                             android:layout_height="40dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1.2"
-                            android:text="Play / Pause"
+                            android:text="@string/bg_play_pause"
                             android:textColor="#FFFFFF"
                             android:textSize="12sp"
                             app:adaptiveTint="false"
@@ -257,7 +277,7 @@
                             android:layout_height="40dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
-                            android:text="Next"
+                            android:text="@string/bg_next"
                             android:textColor="#FFFFFF"
                             android:textSize="12sp"
                             app:adaptiveTint="false"
@@ -274,7 +294,7 @@
                             android:id="@+id/btnBgSyncHook"
                             android:layout_width="wrap_content"
                             android:layout_height="40dp"
-                            android:text="Sync"
+                            android:text="@string/bg_sync"
                             android:textColor="#9AF4FF"
                             android:textSize="12sp"
                             app:adaptiveTint="false"
@@ -294,7 +314,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="40dp"
                         android:layout_marginTop="8dp"
-                        android:text="تشغيل النسخة المحفوظة بـ Slowed + Reverb"
+                        android:text="@string/bg_play_matched_local"
                         android:textColor="#FFFFFF"
                         android:textSize="12sp"
                         android:visibility="gone"
@@ -347,7 +367,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:layout_marginBottom="14dp"
+                        android:layout_marginBottom="8dp"
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:gravity="center_vertical"
@@ -359,7 +379,7 @@
                             android:layout_height="48dp"
                             android:layout_marginEnd="10dp"
                             android:layout_weight="1"
-                            android:text="تحت البحر جوا الأغنية"
+                            android:text="@string/btn_ocean_activate"
                             android:textColor="#FFFFFF"
                             android:textSize="14sp"
                             app:adaptiveTint="false"
@@ -378,7 +398,7 @@
                             android:id="@+id/btnPanicKill"
                             android:layout_width="wrap_content"
                             android:layout_height="48dp"
-                            android:text="Kill Off"
+                            android:text="@string/btn_kill_off"
                             android:textColor="#FF9BB0"
                             android:textSize="14sp"
                             app:adaptiveTint="false"
@@ -392,6 +412,25 @@
                             app:refractionHeight="11dp"
                             app:sensorHighlight="true" />
                     </LinearLayout>
+
+                    <com.example.liquidglass.LiquidGlassButton
+                        android:id="@+id/btnAbCompare"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginBottom="12dp"
+                        android:text="@string/btn_ab_hold"
+                        android:textColor="#B8E9FF"
+                        android:textSize="12.5sp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="12dp"
+                        app:blurAmount="0.038"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.24"
+                        app:glassMaterial="clear"
+                        app:glassTint="#246D4AFF"
+                        app:refractionHeight="9dp"
+                        app:sensorHighlight="true" />
 
                     <!-- Slider 1 wrapped in real LiquidGlassView lens -->
                     <com.example.liquidglass.LiquidGlassView
@@ -544,7 +583,7 @@
                                 android:layout_height="wrap_content"
                                 android:ellipsize="end"
                                 android:maxLines="1"
-                                android:text="Local Songs Playlist"
+                                android:text="@string/playlist_default_title"
                                 android:textColor="@color/text_primary"
                                 android:textSize="17sp"
                                 android:textStyle="bold" />
@@ -554,7 +593,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Spotify-Style • Slowed + Reverb Ready"
+                                android:text="@string/playlist_subtitle_ready"
                                 android:textColor="#9AF4FF"
                                 android:textSize="11.5sp" />
                         </LinearLayout>
@@ -563,7 +602,7 @@
                             android:id="@+id/btnPlPlayAll"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
-                            android:text="▶"
+                            android:text="@string/playlist_play_all_icon"
                             android:textColor="#FFFFFF"
                             android:textSize="16sp"
                             app:adaptiveTint="false"
@@ -594,7 +633,7 @@
                             android:layout_height="38dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1.1"
-                            android:text="+ New Playlist"
+                            android:text="@string/playlist_new"
                             android:textColor="#FFFFFF"
                             android:textSize="12sp"
                             app:adaptiveTint="false"
@@ -613,7 +652,7 @@
                             android:layout_height="38dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
-                            android:text="Shuffle: OFF"
+                            android:text="@string/playlist_shuffle_off"
                             android:textColor="#FFFFFF"
                             android:textSize="11.5sp"
                             app:adaptiveTint="false"
@@ -631,7 +670,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="38dp"
                             android:layout_marginEnd="6dp"
-                            android:text="Edit"
+                            android:text="@string/playlist_edit"
                             android:textColor="#9AF4FF"
                             android:textSize="11.5sp"
                             android:visibility="gone"
@@ -649,7 +688,7 @@
                             android:id="@+id/btnPlDelete"
                             android:layout_width="wrap_content"
                             android:layout_height="38dp"
-                            android:text="Del"
+                            android:text="@string/playlist_delete"
                             android:textColor="#FF9BB0"
                             android:textSize="11.5sp"
                             android:visibility="gone"
@@ -690,7 +729,7 @@
                         android:layout_height="38dp"
                         android:layout_marginTop="10dp"
                         android:background="@drawable/bg_spotify_search"
-                        android:hint="Search local songs or artists..."
+                        android:hint="@string/playlist_search_hint"
                         android:imeOptions="actionDone"
                         android:inputType="text"
                         android:maxLines="1"
@@ -717,7 +756,7 @@
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
                             android:maxLines="1"
-                            android:text="Playing Track"
+                            android:text="@string/playlist_now_default"
                             android:textColor="#1ED760"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -747,7 +786,7 @@
                                 android:layout_height="36dp"
                                 android:layout_marginEnd="6dp"
                                 android:layout_weight="1"
-                                android:text="Prev"
+                                android:text="@string/playlist_prev"
                                 android:textColor="#FFFFFF"
                                 android:textSize="11.5sp"
                                 app:adaptiveTint="false"
@@ -766,7 +805,7 @@
                                 android:layout_height="36dp"
                                 android:layout_marginEnd="6dp"
                                 android:layout_weight="1.2"
-                                android:text="Pause"
+                                android:text="@string/playlist_pause"
                                 android:textColor="#FFFFFF"
                                 android:textSize="11.5sp"
                                 app:adaptiveTint="false"
@@ -785,7 +824,7 @@
                                 android:layout_height="36dp"
                                 android:layout_marginEnd="6dp"
                                 android:layout_weight="1"
-                                android:text="Next"
+                                android:text="@string/playlist_next"
                                 android:textColor="#FFFFFF"
                                 android:textSize="11.5sp"
                                 app:adaptiveTint="false"
@@ -802,7 +841,7 @@
                                 android:id="@+id/btnPlRepeat"
                                 android:layout_width="wrap_content"
                                 android:layout_height="36dp"
-                                android:text="Loop: All"
+                                android:text="@string/playlist_loop_all"
                                 android:textColor="#9AF4FF"
                                 android:textSize="11sp"
                                 app:adaptiveTint="false"
@@ -823,7 +862,7 @@
                         android:layout_height="wrap_content"
                         android:gravity="center"
                         android:paddingVertical="18dp"
-                        android:text="اضغط Scan Songs لقراءة أغاني الموبايل وعمل قوائم تشغيل زي Spotify"
+                        android:text="@string/playlist_empty_permission"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp"
                         android:visibility="gone" />
@@ -869,7 +908,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Slowed + Reverb &amp; Phone Library"
+                        android:text="@string/studio_slowed_title"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -890,7 +929,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="42dp"
                         android:layout_marginBottom="10dp"
-                        android:text="قراءة أغاني الموبايل تلقائياً (1-Tap)"
+                        android:text="@string/studio_scan_songs"
                         android:textColor="#FFFFFF"
                         android:textSize="12.5sp"
                         app:adaptiveTint="false"
@@ -971,7 +1010,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:checked="true"
-                        android:text="Slowed Deep Pitch (تنزيل التون مع السرعة)"
+                        android:text="@string/studio_slowed_pitch"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp" />
 
@@ -989,7 +1028,7 @@
                             android:layout_height="44dp"
                             android:layout_marginEnd="8dp"
                             android:layout_weight="1"
-                            android:text="Play Track"
+                            android:text="@string/studio_play_track"
                             android:textColor="#FFFFFF"
                             android:textSize="13sp"
                             app:adaptiveTint="false"
@@ -1007,7 +1046,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="44dp"
                             android:layout_marginEnd="8dp"
-                            android:text="Browse"
+                            android:text="@string/studio_browse"
                             android:textColor="#9AF4FF"
                             android:textSize="13sp"
                             app:adaptiveTint="false"
@@ -1024,7 +1063,7 @@
                             android:id="@+id/btnResetSpeed"
                             android:layout_width="wrap_content"
                             android:layout_height="44dp"
-                            android:text="1.0x"
+                            android:text="@string/studio_reset_speed"
                             android:textColor="#FFFFFF"
                             android:textSize="13sp"
                             app:adaptiveTint="false"
@@ -1037,6 +1076,100 @@
                             app:glassTint="#26FFFFFF"
                             app:refractionHeight="9dp" />
                     </LinearLayout>
+
+                    <!-- Sleep Timer Strip for Slowed + Reverb Night Listening -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/sleep_timer_title"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvSleepTimerStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/sleep_timer_off"
+                            android:textColor="#8AF2FF"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:scrollbars="none">
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupSleepTimer"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:selectionRequired="true"
+                            app:singleLine="true"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipSleepOff"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true"
+                                android:text="@string/sleep_timer_off"
+                                android:textColor="#FFFFFF"
+                                app:chipBackgroundColor="#24FFFFFF"
+                                app:chipStrokeColor="#33FFFFFF" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipSleep15"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/sleep_timer_15m"
+                                android:textColor="#FFFFFF"
+                                app:chipBackgroundColor="#24FFFFFF"
+                                app:chipStrokeColor="#33FFFFFF" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipSleep30"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/sleep_timer_30m"
+                                android:textColor="#FFFFFF"
+                                app:chipBackgroundColor="#24FFFFFF"
+                                app:chipStrokeColor="#33FFFFFF" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipSleep45"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/sleep_timer_45m"
+                                android:textColor="#FFFFFF"
+                                app:chipBackgroundColor="#24FFFFFF"
+                                app:chipStrokeColor="#33FFFFFF" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipSleep60"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/sleep_timer_60m"
+                                android:textColor="#FFFFFF"
+                                app:chipBackgroundColor="#24FFFFFF"
+                                app:chipStrokeColor="#33FFFFFF" />
+                        </com.google.android.material.chip.ChipGroup>
+                    </HorizontalScrollView>
                 </LinearLayout>
             </com.example.liquidglass.LiquidGlassView>
 
@@ -1070,7 +1203,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Acoustic Seal Profiles"
+                        android:text="@string/presets_title"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -1081,7 +1214,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
                         android:layout_marginBottom="12dp"
-                        android:text="كأنك جوا الأغنية تحت المية — عمق دافي وبيز تحس بيه بنعومة"
+                        android:text="@string/preset_ocean_sub"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
 
@@ -1100,7 +1233,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:checkable="true"
-                            android:text="Ocean Depth — بحر"
+                            android:text="@string/preset_ocean_title"
                             android:textColor="#FFFFFF"
                             app:blurAmount="0.04"
                             app:cornerRadius="999dp"
@@ -1114,7 +1247,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:checkable="true"
-                            android:text="Slowed + Reverb"
+                            android:text="@string/preset_slowed_title"
                             android:textColor="#FFFFFF"
                             app:blurAmount="0.04"
                             app:cornerRadius="999dp"
@@ -1128,7 +1261,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:checkable="true"
-                            android:text="Hand-Press Seal"
+                            android:text="@string/preset_seal_title"
                             android:textColor="#FFFFFF"
                             app:blurAmount="0.04"
                             app:cornerRadius="999dp"
@@ -1142,7 +1275,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:checkable="true"
-                            android:text="Invisible Sub Weight"
+                            android:text="@string/preset_subtle_title"
                             android:textColor="#FFFFFF"
                             app:blurAmount="0.04"
                             app:cornerRadius="999dp"
@@ -1156,7 +1289,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:checkable="true"
-                            android:text="1000% Max Clean"
+                            android:text="@string/preset_loud_title"
                             android:textColor="#FFFFFF"
                             app:blurAmount="0.04"
                             app:cornerRadius="999dp"
@@ -1170,7 +1303,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:checkable="true"
-                            android:text="Custom EQ"
+                            android:text="@string/preset_custom_title"
                             android:textColor="#FFFFFF"
                             app:blurAmount="0.04"
                             app:cornerRadius="999dp"
@@ -1179,6 +1312,81 @@
                             app:glassMaterial="clear"
                             app:refractionHeight="9dp" />
                     </com.example.liquidglass.LiquidGlassChipGroup>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="@string/profile_section_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvAcousticProfileHint"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/profile_over_ear_hint"
+                        android:textColor="#8AF2FF"
+                        android:textSize="11.5sp" />
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:scrollbars="none">
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupAcousticProfile"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:selectionRequired="true"
+                            app:singleLine="true"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipProfileOverEar"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true"
+                                android:text="@string/profile_over_ear_title"
+                                android:textColor="#FFFFFF"
+                                app:chipBackgroundColor="#24FFFFFF"
+                                app:chipStrokeColor="#33FFFFFF" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipProfileInEar"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/profile_in_ear_title"
+                                android:textColor="#FFFFFF"
+                                app:chipBackgroundColor="#24FFFFFF"
+                                app:chipStrokeColor="#33FFFFFF" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipProfileSpeaker"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/profile_speaker_title"
+                                android:textColor="#FFFFFF"
+                                app:chipBackgroundColor="#24FFFFFF"
+                                app:chipStrokeColor="#33FFFFFF" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipProfileStudio"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/profile_studio_title"
+                                android:textColor="#FFFFFF"
+                                app:chipBackgroundColor="#24FFFFFF"
+                                app:chipStrokeColor="#33FFFFFF" />
+                        </com.google.android.material.chip.ChipGroup>
+                    </HorizontalScrollView>
                 </LinearLayout>
             </com.example.liquidglass.LiquidGlassView>
 
@@ -1210,7 +1418,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Warmth &amp; Seal Tuning"
+                        android:text="@string/eq_title"
                         android:textColor="@color/text_primary"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -1220,7 +1428,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
                         android:layout_marginBottom="12dp"
-                        android:text="ترددات تحت 30Hz مقصوصة لمنع الزنة، والترددات الحادة متنعمة لمنع السرسعة"
+                        android:text="@string/eq_subtitle"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
 
@@ -1365,7 +1573,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="تأثيرات Liquid Glass (اقفلها للأجهزة الضعيفة)"
+                            android:text="@string/opt_liquid_glass"
                             android:textColor="@color/text_primary"
                             android:textSize="13sp" />
 
@@ -1401,7 +1609,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="AMOLED Pure Black Mode (شاشات الأوليد)"
+                            android:text="@string/opt_amoled"
                             android:textColor="@color/text_primary"
                             android:textSize="13sp" />
 
@@ -1437,7 +1645,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Soft Cushion Limiter (حماية ضد الزنة)"
+                            android:text="@string/opt_limiter"
                             android:textColor="@color/text_primary"
                             android:textSize="13sp" />
 
@@ -1473,7 +1681,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Raw Overdrive (اختياري - زيادة حادة)"
+                            android:text="@string/opt_overdrive"
                             android:textColor="@color/text_primary"
                             android:textSize="13sp" />
 
@@ -1508,7 +1716,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Global System Mix (Session 0 + Apps)"
+                            android:text="@string/opt_global_mix"
                             android:textColor="@color/text_primary"
                             android:textSize="13sp" />
 
@@ -1521,7 +1729,72 @@
                 </com.example.liquidglass.LiquidGlassListItem>
             </com.example.liquidglass.LiquidGlassListGroup>
 
-            <!-- 8. Diagnostics & QCY Shortcuts Glass Card -->
+            <!-- 8. Optional Ad-Free Listening Pass (Play Store flavor only) -->
+            <com.example.liquidglass.LiquidGlassView
+                android:id="@+id/cardAdFreePass"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                app:adaptiveTint="false"
+                app:backdropSourceId="@id/liquidBackdrop"
+                app:bevelWidth="20dp"
+                app:blurAmount="0.048"
+                app:cornerRadius="28dp"
+                app:dispersionStrength="0.28"
+                app:edgeSoftness="1.5dp"
+                app:glassMaterial="clear"
+                app:glassTint="#1800E5FF"
+                app:refractionHeight="18dp"
+                app:saturation="165"
+                app:sensorHighlight="true">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/ad_pass_title"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvAdPassStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="12dp"
+                        android:text="@string/ad_pass_desc_idle"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+
+                    <com.example.liquidglass.LiquidGlassButton
+                        android:id="@+id/btnUnlockAdFree"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:text="@string/ad_pass_btn_unlock"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13sp"
+                        app:adaptiveTint="false"
+                        app:backdropSourceId="@id/liquidBackdrop"
+                        app:bevelWidth="12dp"
+                        app:blurAmount="0.04"
+                        app:cornerRadius="999dp"
+                        app:dispersionStrength="0.26"
+                        app:glassMaterial="clear"
+                        app:glassTint="#551CE89E"
+                        app:refractionHeight="9dp"
+                        app:sensorHighlight="true" />
+                </LinearLayout>
+            </com.example.liquidglass.LiquidGlassView>
+
+            <!-- 9. Diagnostics & System Shortcuts Glass Card -->
             <com.example.liquidglass.LiquidGlassView
                 android:id="@+id/cardEngine"
                 android:layout_width="match_parent"
@@ -1551,7 +1824,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="8dp"
-                        android:text="Live Audio Diagnostics &amp; QCY Tools"
+                        android:text="@string/diagnostics_card_title"
                         android:textColor="@color/text_primary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -1581,7 +1854,7 @@
                             android:layout_height="40dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
-                            android:text="Bluetooth"
+                            android:text="@string/btn_bluetooth"
                             android:textColor="#FFFFFF"
                             android:textSize="11sp"
                             app:adaptiveTint="false"
@@ -1600,7 +1873,7 @@
                             android:layout_height="40dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
-                            android:text="Dev Options"
+                            android:text="@string/btn_dev_options"
                             android:textColor="#FFFFFF"
                             android:textSize="11sp"
                             app:adaptiveTint="false"
@@ -1618,7 +1891,7 @@
                             android:layout_width="0dp"
                             android:layout_height="40dp"
                             android:layout_weight="1"
-                            android:text="Sound FX"
+                            android:text="@string/btn_sound_fx"
                             android:textColor="#FFFFFF"
                             android:textSize="11sp"
                             app:adaptiveTint="false"
@@ -1631,6 +1904,56 @@
                             app:glassTint="#24FFFFFF"
                             app:refractionHeight="8dp" />
                     </LinearLayout>
+
+                    <!-- Clean Privacy, Consent, MIT Credits & Share Footer -->
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnPrivacyPolicy"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/legal_privacy_policy"
+                                android:textColor="#9AF4FF"
+                                android:textSize="11.5sp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnAdPrivacy"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/legal_ad_consent"
+                                android:textColor="#9AF4FF"
+                                android:textSize="11.5sp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnLicenses"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/legal_licenses"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11.5sp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnShareApp"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/legal_share"
+                                android:textColor="#49F2B8"
+                                android:textSize="11.5sp" />
+                        </LinearLayout>
+                    </HorizontalScrollView>
                 </LinearLayout>
             </com.example.liquidglass.LiquidGlassView>
 
@@ -1655,4 +1978,14 @@
         android:background="@drawable/bg_scroll_edge_bottom"
         android:clickable="false"
         android:focusable="false" />
+
+    <!-- Non-intrusive Docked Adaptive Banner (Play Store only, hides automatically when Ad-Free Pass is active) -->
+    <FrameLayout
+        android:id="@+id/adBannerDock"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="#EB05070D"
+        android:paddingTop="4dp"
+        android:visibility="gone" />
 </FrameLayout>

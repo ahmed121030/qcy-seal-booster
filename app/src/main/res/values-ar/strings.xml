@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="output_checking">جاري فحص مخرج الصوت…</string>
+    <string name="switch_on">شغّال</string>
+    <string name="switch_off">مقفول</string>
+    <string name="btn_guide_desc">دليل الاستخدام والخصوصية</string>
+
+    <string name="bg_detector_badge">مزامنة الأغاني تلقائياً</string>
+    <string name="bg_detector_prompt_title">شغّل أي أغنية في Spotify أو YouTube Music</string>
+    <string name="bg_detector_prompt_sub">المزامنة المحلية الاختيارية تعرض اسم الأغنية والغلاف وتفاعل الخلفية</string>
+    <string name="bg_enable_auto_detect">ربط تطبيقات الأغاني (اختياري)</string>
+    <string name="bg_detector_missing_perm">معرفة الأغاني تلقائياً (إذن اختياري)</string>
+    <string name="bg_detector_ready_badge">جاهز للمزامنة • في انتظار التشغيل</string>
+    <string name="bg_detector_waiting_title">شغّل أي أغنية في الخلفية…</string>
+    <string name="bg_detector_waiting_sub">هتظهر هنا تلقائياً بصورتها وأزرار التحكم</string>
+    <string name="bg_prev">السابق</string>
+    <string name="bg_play_pause">تشغيل / إيقاف</string>
+    <string name="bg_next">التالي</string>
+    <string name="bg_sync">مزامنة</string>
+    <string name="bg_play_matched_local">تشغيل النسخة المحفوظة بـ Slowed + Reverb</string>
+    <string name="bg_synced_toast">تمت مزامنة معالج الصوت</string>
+
+    <string name="btn_ocean_activate">تحت البحر 100%</string>
+    <string name="btn_ab_hold">اضغط مطولاً: مقارنة A/B</string>
+    <string name="btn_ab_holding">الصوت الأصلي (مقارنة)</string>
+    <string name="btn_ab_hint_toast">اضغط وخليك دايس وقت الأغنية عشان تقارن الصوت الأصلي بالـ Boost</string>
+    <string name="btn_kill_off">إيقاف فوري</string>
+    <string name="toast_boost_killed">تم إيقاف التحسين وفصل المؤثرات</string>
+
+    <string name="slider_boost_label">تعزيز الصوت النظيف (Clean Gain)</string>
+    <string name="slider_depth_label">عمق البحر (Ocean Depth)</string>
+    <string name="slider_bass_label">بيز خفي عميق (Felt Sub)</string>
+    <string name="slider_immersion_label">جوا الأغنية (Binaural 3D)</string>
+    <string name="slider_speed_label">السرعة (Slowed / Nightcore)</string>
+    <string name="slider_reverb_label">صدى بحري ستيريو (Ocean Reverb)</string>
+    <string name="slider_eq_sub_label">وزن البيز العميق (45 Hz)</string>
+    <string name="slider_eq_punch_label">نعومة الدقة (80 Hz)</string>
+    <string name="slider_eq_warmth_label">جسم دافئ (140 Hz)</string>
+    <string name="slider_eq_vocals_label">وضوح الصوت (1 kHz)</string>
+    <string name="slider_eq_air_label">نعومة التريبل (Highs)</string>
+
+    <string name="playlist_default_title">كل أغاني الموبايل</string>
+    <string name="playlist_subtitle_ready">قوائم التشغيل • جاهزة لـ Slowed + Reverb</string>
+    <string name="playlist_play_all_icon">▶</string>
+    <string name="playlist_pause_all_icon">⏸</string>
+    <string name="playlist_new">+ قائمة جديدة</string>
+    <string name="playlist_shuffle_off">عشوائي: مقفول</string>
+    <string name="playlist_shuffle_on">عشوائي: شغّال</string>
+    <string name="playlist_edit">تعديل</string>
+    <string name="playlist_delete">حذف</string>
+    <string name="playlist_search_hint">ابحث في أغانيك المحلية أو المطرب…</string>
+    <string name="playlist_now_default">جاري التشغيل</string>
+    <string name="playlist_prev">السابق</string>
+    <string name="playlist_pause">إيقاف مؤقت</string>
+    <string name="playlist_play">تشغيل</string>
+    <string name="playlist_next">التالي</string>
+    <string name="playlist_loop_all">تكرار: الكل</string>
+    <string name="playlist_loop_one">تكرار: 1</string>
+    <string name="playlist_loop_off">تكرار: مقفول</string>
+    <string name="playlist_empty_permission">اضغط قراءة أغاني الموبايل تحت أو ▶ عشان تظهرلك كل أغانيك وتعمل قوائم تشغيل</string>
+    <string name="playlist_empty_custom">القائمة فاضية — اضغط + جمب أي أغنية من كل الأغاني أو تعديل فوق</string>
+    <string name="playlist_empty_search">مفيش أغاني مطابقة للبحث ده</string>
+
+    <string name="studio_slowed_title">استوديو Slowed + Reverb ومؤقت النوم</string>
+    <string name="studio_scan_songs">قراءة أغاني الموبايل (1-Tap)</string>
+    <string name="studio_slowed_pitch">تنزيل التون مع السرعة (Slowed Pitch)</string>
+    <string name="studio_play_track">تشغيل المقطع</string>
+    <string name="studio_stop_track">إيقاف</string>
+    <string name="studio_browse">اختيار ملف</string>
+    <string name="studio_reset_speed">1.0x</string>
+
+    <string name="sleep_timer_title">مؤقت النوم</string>
+    <string name="sleep_timer_off">مقفول</string>
+    <string name="sleep_timer_15m">15د</string>
+    <string name="sleep_timer_30m">30د</string>
+    <string name="sleep_timer_45m">45د</string>
+    <string name="sleep_timer_60m">60د</string>
+    <string name="sleep_timer_active_fmt">هيوقف بعد %1$02d:%2$02d</string>
+    <string name="sleep_timer_toast_set">مؤقت النوم اتظبط على %d دقيقة (بتدرّج هادي)</string>
+    <string name="sleep_timer_toast_off">تم إلغاء مؤقت النوم</string>
+
+    <string name="presets_title">الأوضاع الصوتية ومعايرة السماعة</string>
+    <string name="preset_ocean_title">عمق البحر</string>
+    <string name="preset_ocean_sub">كأنك جوا الأغنية تحت المية — عمق دافي وبيز تحس بيه بنعومة</string>
+    <string name="preset_slowed_title">Slowed + Reverb</string>
+    <string name="preset_slowed_sub">تبطيء ناعم مع صدى بحري عميق للأغاني وقوائم التشغيل</string>
+    <string name="preset_seal_title">ضغط العزل</string>
+    <string name="preset_seal_sub">إحساس كأنك دايس على السماعة — عزل دافي وضغط بيز قريب للودن</string>
+    <string name="preset_subtle_title">بيز خفي عميق</string>
+    <string name="preset_subtle_sub">بيز خفي يتحس من غير ما يغطي على الغنا — رايق وعميق</string>
+    <string name="preset_loud_title">أعلى صوت نضيف</string>
+    <string name="preset_loud_sub">أعلى مستوى صوت نضيف مع حماية Soft Limiter ضد الزنة</string>
+    <string name="preset_custom_title">تعديل يدوي</string>
+    <string name="preset_custom_sub">تعديل يدوي كامل لكل الترددات والسرعة والصدى</string>
+
+    <string name="profile_section_label">معايرة نوع السماعة أو السبيكر</string>
+    <string name="profile_over_ear_title">سماعات Over-Ear</string>
+    <string name="profile_over_ear_hint">مظبوطة لسماعات الرأس المغلقة وعزل ANC</string>
+    <string name="profile_in_ear_title">سماعات أذن TWS</string>
+    <string name="profile_in_ear_hint">بتنعم الحدة داخل الأذن وتقوي العزل والبيز</string>
+    <string name="profile_speaker_title">سبيكر / AUX</string>
+    <string name="profile_speaker_hint">بتمنع زن السبيكر الصغير وترفع وضوح الصوت</string>
+    <string name="profile_studio_title">ستوديو متوازن</string>
+    <string name="profile_studio_hint">توازن طبيعي محايد للاستماع الصافي</string>
+
+    <string name="eq_title">تظبيط الدفء وعزل الزنة</string>
+    <string name="eq_subtitle">ترددات تحت 30Hz مقصوصة لمنع الزنة، والترددات الحادة متنعمة لمنع السرسعة</string>
+
+    <string name="opt_liquid_glass">تأثيرات Liquid Glass 120 FPS (اقفلها لتوفير البطارية)</string>
+    <string name="opt_amoled">وضع AMOLED الأسود الكامل (شاشات الأوليد)</string>
+    <string name="opt_limiter">حماية Soft Limiter (منع الزنة والتشويش)</string>
+    <string name="opt_overdrive">تعزيز إضافي حاد (اختياري)</string>
+    <string name="opt_global_mix">تحسين صوت الجهاز بالكامل (Session 0 + التطبيقات)</string>
+
+    <string name="btn_bluetooth">البلوتوث</string>
+    <string name="btn_dev_options">خيارات المطور</string>
+    <string name="btn_sound_fx">إعدادات الصوت</string>
+
+    <string name="ad_pass_title">استماع بدون إعلانات (صفر إعلانات مزعجة)</string>
+    <string name="ad_pass_desc_idle">مفيش أي إعلانات مفاجئة بتقاطعك. شوف فيديو قصير واحد اختياري عشان تخفي البانر السفلي لمدة ساعتين.</string>
+    <string name="ad_pass_desc_active">الوضع الخالي من الإعلانات شغّال • باقي %s</string>
+    <string name="ad_pass_btn_unlock">فتح ساعتين بدون إعلانات</string>
+    <string name="ad_pass_btn_active">شغّال بدون إعلانات</string>
+    <string name="ad_pass_loading">جاري تجهيز الفيديو، جرب كمان ثانية…</string>
+    <string name="ad_pass_unlocked_toast">تم فتح ساعتين بدون إعلانات بنجاح!</string>
+
+    <string name="legal_privacy_policy">سياسة الخصوصية</string>
+    <string name="legal_ad_consent">إعدادات الإعلانات</string>
+    <string name="legal_licenses">التراخيص</string>
+    <string name="legal_share">مشاركة التطبيق</string>
+
+    <string name="disclosure_notif_title">إذن قراءة الأغاني المشغّلة (اختياري)</string>
+    <string name="disclosure_notif_body">يستخدم التطبيق إذن الإشعارات محلياً على جهازك فقط لقراءة اسم الأغنية واسم المطرب وغلاف الألبوم من مشغلات الموسيقى (زي Spotify أو YouTube Music).\n\n• لا يتم قراءة أو تخزين أي رسائل أو إشعارات شخصية.\n• لا يتم إرسال أي بيانات لأي سيرفر.\n• هذا الإذن اختياري تماماً ويمكنك تخطيه واستخدام الـ Boost وقوائم التشغيل بدونه.</string>
+    <string name="disclosure_notif_continue">فتح الإعدادات</string>
+    <string name="disclosure_notif_skip">تخطي الآن</string>
+
+    <string name="onboarding_title">أهلاً بك في Ocean Bass Studio</string>
+    <string name="onboarding_body">صوت عميق ونقي بدون زنة مع واجهة Liquid Glass 120 FPS:\n\n1. اختار نوع سماعتك تحت لأفضل معايرة.\n2. شغّل الزرار فوق وجرّب زر "مقارنة A/B" عشان تسمع الفرق بنفسك.\n3. استمتع بـ Slowed + Reverb ومؤقت النوم وقوائم التشغيل.</string>
+    <string name="onboarding_choose_profile">إعداد سريع — بتسمع من إيه دلوقتي؟</string>
+    <string name="onboarding_done">ابدأ الاستماع</string>
+</resources>

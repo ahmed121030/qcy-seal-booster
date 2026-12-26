@@ -8,7 +8,7 @@ import kotlin.math.min
  * Liquid Glass optical geometry calculator.
  */
 object GlassRenderData {
-    const val MAX_GLASS_QUADS = 72
+    const val MAX_GLASS_QUADS = 96
     const val STRIDE = 18
 
     const val IDX_LEFT = 0

@@ -39,4 +39,14 @@ object BoostRepository {
     fun updateRuntime(transform: (BoostRuntimeStatus) -> BoostRuntimeStatus) {
         _runtime.value = transform(_runtime.value)
     }
+
+    fun hasCompletedOnboarding(context: Context): Boolean {
+        ensureInitialized(context)
+        return prefs?.hasCompletedOnboarding() ?: true
+    }
+
+    fun markOnboardingCompleted(context: Context) {
+        ensureInitialized(context)
+        prefs?.markOnboardingCompleted()
+    }
 }

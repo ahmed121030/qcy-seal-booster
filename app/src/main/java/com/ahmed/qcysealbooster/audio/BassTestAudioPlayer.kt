@@ -25,8 +25,8 @@ import kotlin.math.tanh
 
 /**
  * In-app audio & test groove player featuring a real-time PCM decoder -> speed resampler ->
- * Stereo Schroeder Reverb DSP pipeline so 0.25x..5.0x Slowed+Reverb works over QCY H3 Lite
- * Bluetooth headphones without relying on flaky OS aux-effect routing.
+ * Stereo Schroeder Reverb DSP pipeline so 0.25x..5.0x Slowed+Reverb works over Bluetooth
+ * headphones without relying on flaky OS aux-effect routing.
  */
 class BassTestAudioPlayer(
     private val context: Context,
@@ -68,6 +68,8 @@ class BassTestAudioPlayer(
 
     @Volatile
     private var liveSettings: BoostSettings = BoostSettings()
+    @Volatile
+    private var sleepFadeFactor: Float = 1.0f
     private var lastAppliedTrackSpeed: Float = 1.0f
     private var lastAppliedTrackLinkPitch: Boolean = true
     private var lastActiveSpeedLabel: String = "1.00x"
@@ -105,6 +107,19 @@ class BassTestAudioPlayer(
         liveSettings = settings
         syncLiveSpeedAndLabels(settings)
         emitPlaybackChanged(isPlaying())
+    }
+
+    fun setSleepFadeFactor(factor: Float) {
+        val clamped = factor.coerceIn(0.02f, 1.0f)
+        sleepFadeFactor = clamped
+        try {
+            pcmTrack?.setVolume(clamped)
+        } catch (_: Throwable) {
+        }
+        try {
+            fallbackMediaPlayer?.setVolume(clamped, clamped)
+        } catch (_: Throwable) {
+        }
     }
 
     fun start(settings: BoostSettings = liveSettings) {
@@ -372,6 +387,10 @@ class BassTestAudioPlayer(
         lastAppliedTrackSpeed = 1.0f
         lastAppliedTrackLinkPitch = true
         onSessionReady(activePcmSessionId, sessionLabel)
+        try {
+            track.setVolume(sleepFadeFactor)
+        } catch (_: Throwable) {
+        }
         track.play()
         syncTrackPlaybackParamsIfNeeded(track, liveSettings, force = true)
         emitPlaybackChanged(true)
@@ -447,6 +466,10 @@ class BassTestAudioPlayer(
             }
             activeFallbackSessionId = mp.audioSessionId
             fallbackMediaPlayer = mp
+            try {
+                mp.setVolume(sleepFadeFactor, sleepFadeFactor)
+            } catch (_: Throwable) {
+            }
             onSessionReady(activeFallbackSessionId, "Slowed Player ($label)")
             mp.start()
             syncLiveSpeedAndLabels(liveSettings)

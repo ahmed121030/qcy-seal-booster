@@ -1,6 +1,7 @@
 package com.ahmed.qcysealbooster.audio
 
 import android.content.Context
+import com.ahmed.qcysealbooster.model.AcousticProfile
 import com.ahmed.qcysealbooster.model.BoostPreset
 import com.ahmed.qcysealbooster.model.BoostSettings
 
@@ -24,6 +25,9 @@ class BoostPreferences(context: Context) {
             liquidGlassEnabled = prefs.getBoolean(KEY_LIQUID_GLASS, true),
             amoledMode = prefs.getBoolean(KEY_AMOLED_MODE, true),
             preset = BoostPreset.fromId(prefs.getString(KEY_PRESET, BoostPreset.OCEAN_IMMERSION.id)),
+            acousticProfile = AcousticProfile.fromId(
+                prefs.getString(KEY_ACOUSTIC_PROFILE, AcousticProfile.OVER_EAR_ANC.id)
+            ),
             limiterEnabled = prefs.getBoolean(KEY_LIMITER, true),
             rawOverdriveEnabled = prefs.getBoolean(KEY_RAW_OVERDRIVE, false),
             globalMixEnabled = prefs.getBoolean(KEY_GLOBAL_MIX, true),
@@ -48,6 +52,7 @@ class BoostPreferences(context: Context) {
             .putBoolean(KEY_LIQUID_GLASS, settings.liquidGlassEnabled)
             .putBoolean(KEY_AMOLED_MODE, settings.amoledMode)
             .putString(KEY_PRESET, settings.preset.id)
+            .putString(KEY_ACOUSTIC_PROFILE, settings.acousticProfile.id)
             .putBoolean(KEY_LIMITER, settings.limiterEnabled)
             .putBoolean(KEY_RAW_OVERDRIVE, settings.rawOverdriveEnabled)
             .putBoolean(KEY_GLOBAL_MIX, settings.globalMixEnabled)
@@ -57,6 +62,13 @@ class BoostPreferences(context: Context) {
             .putFloat(KEY_CUSTOM_VOCALS, settings.customVocalsDb)
             .putFloat(KEY_CUSTOM_AIR, settings.customAirDb)
             .apply()
+    }
+
+    fun hasCompletedOnboarding(): Boolean =
+        prefs.getBoolean(KEY_ONBOARDING_DONE, false)
+
+    fun markOnboardingCompleted() {
+        prefs.edit().putBoolean(KEY_ONBOARDING_DONE, true).apply()
     }
 
     private companion object {
@@ -72,6 +84,8 @@ class BoostPreferences(context: Context) {
         const val KEY_LIQUID_GLASS = "liquid_glass_enabled"
         const val KEY_AMOLED_MODE = "amoled_mode"
         const val KEY_PRESET = "preset"
+        const val KEY_ACOUSTIC_PROFILE = "acoustic_profile"
+        const val KEY_ONBOARDING_DONE = "onboarding_done_v6"
         const val KEY_LIMITER = "limiter"
         const val KEY_RAW_OVERDRIVE = "raw_overdrive"
         const val KEY_GLOBAL_MIX = "global_mix"

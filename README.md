@@ -1,9 +1,14 @@
-# QCY Seal Booster (v5.7)
+# Ocean Bass Studio / QCY Seal Booster (v6.0)
 
-Android DSP Acoustic Seal, **Crash-Free 120 FPS Smooth-Scroll Unified AGSL & OpenGL ES 2.0/3.0 `v4.5` Liquid Glass**, **Spotify-Style Local Playlists**, **Real Stereo Schroeder Slowed + Reverb (`0.25x–5.0x`)**, **Auto Background Song Detector**, and **up to 1000% Clean Boost** on AMOLED Pure Black for **QCY H3 Lite** over-ear Bluetooth headphones.
+Android DSP Acoustic Seal, **Crash-Free 120 FPS Smooth-Scroll Unified AGSL & OpenGL ES 2.0/3.0 `v4.5` Liquid Glass**, **Spotify-Style Local Playlists**, **Real Stereo Schroeder Slowed + Reverb (`0.25x–5.0x`)**, **Auto Background Song Detector**, and **up to 1000% Clean Boost** on AMOLED Pure Black.
 
 ## Versions & Releases
-- **v5.7.0 (Latest)**:
+- **v6.0.0 — Ocean Bass Studio Play Store Edition (Latest)**:
+  - **Dual Distribution Flavors**: Independent `playstore` flavor (`com.ahmed.oceanbassstudio`, `targetSdk = 36`, trademark-free branding) alongside `personal` (`com.ahmed.qcysealbooster`, ad-free).
+  - **Non-Intrusive AdMob + UMP Consent**: Zero forced interstitial popups; docked adaptive bottom banner + optional **Rewarded Video for 2-Hour Ad-Free Listening Pass** + Google UMP privacy controls (configured with official Google Test Ad IDs ready for production swap in `gradle.properties`).
+  - **Competitive User Features**: Instant **Hold-to-Compare A/B Bypass**, **Sleep Timer** (`15m–60m` with 10s smooth fade-out), **Acoustic Device Calibration** (`Over-Ear ANC`, `In-Ear / TWS`, `Speaker / AUX`, `Studio Flat`), **Welcome Onboarding**, **Prominent Notification Disclosure**, and full **English (`values`) + Arabic (`values-ar`)** localization.
+  - Added [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md) & [`PLAY_STORE_CHECKLIST.md`](PLAY_STORE_CHECKLIST.md) with MIT attribution for `pandadog` Liquid Glass.
+- **v5.7.0**:
   - **Fix Scroll Crash (`RenderNode` Parent Fallback)**: Eliminates the `backdropSource = null` scroll transition under `NATIVE_AGSL_33`, which caused `LiquidGlassView.backdropView` to fall back to its `parent` container (`contentContainer` / `card`) and crash on scroll when cards crossed viewport boundaries (`Screen_Recording` bug). Keeps `backdropSource = liquidBackdrop` permanently on Android 13+ while throttling offscreen views via `enableDynamicBackground = false` + `cachedGlassEntries`.
   - Surfaces any caught `last_crash.txt` report cleanly in a startup dialog + Diagnostics.
 - **v5.6.0**:

@@ -40,6 +40,7 @@ data class BoostSettings(
     val liquidGlassEnabled: Boolean = true,// toggleable OFF for weaker devices
     val amoledMode: Boolean = true,       // Pure #000000 OLED canvas + high-contrast glass refractions
     val preset: BoostPreset = BoostPreset.OCEAN_IMMERSION,
+    val acousticProfile: AcousticProfile = AcousticProfile.OVER_EAR_ANC,
     val limiterEnabled: Boolean = true,
     val rawOverdriveEnabled: Boolean = false,
     val globalMixEnabled: Boolean = true,
@@ -65,26 +66,27 @@ data class BoostSettings(
         val upperBase = preset.upperSmoothDb
         val airBase = if (preset == BoostPreset.CUSTOM) customAirDb else preset.oceanAirDb
 
-        val scaledSub = (sub * bassScale).coerceIn(-4f, 9.0f)
-        val scaledPunch = (punch * bassScale).coerceIn(-4f, 8.0f)
-        val scaledWrap = (wrap * (0.55f + 0.45f * bassScale) + depthNorm * 0.8f).coerceIn(-4f, 7.5f)
+        val scaledSub = ((sub * bassScale) + acousticProfile.subOffsetDb).coerceIn(-4f, 9.0f)
+        val scaledPunch = ((punch * bassScale) + acousticProfile.punchOffsetDb).coerceIn(-4f, 8.0f)
+        val scaledWrap = ((wrap * (0.55f + 0.45f * bassScale) + depthNorm * 0.8f) + acousticProfile.warmthOffsetDb).coerceIn(-4f, 7.5f)
         val scaledBody = (body + (depthNorm - 0.5f) * 1.4f).coerceIn(-3f, 4.0f)
 
         val depthUpperOffset = -(depthNorm * 2.2f)
         val depthAirOffset = -(depthNorm * 3.0f)
 
         val upperSmooth = if (preset == BoostPreset.CUSTOM) {
-            (-1.2f + depthUpperOffset).coerceIn(-6.5f, 2f)
+            (-1.2f + depthUpperOffset + acousticProfile.upperOffsetDb).coerceIn(-6.5f, 2f)
         } else {
-            (upperBase * (0.4f + 0.6f * depthNorm)).coerceIn(-6.5f, 2f)
+            (upperBase * (0.4f + 0.6f * depthNorm) + acousticProfile.upperOffsetDb).coerceIn(-6.5f, 2f)
         }
 
         val silkAir = if (preset == BoostPreset.CUSTOM) {
-            airBase.coerceIn(-8.5f, 4f)
+            (airBase + acousticProfile.airOffsetDb).coerceIn(-8.5f, 4f)
         } else {
-            (airBase * (0.35f + 0.65f * depthNorm) + depthAirOffset * 0.25f).coerceIn(-8.5f, 4f)
+            (airBase * (0.35f + 0.65f * depthNorm) + depthAirOffset * 0.25f + acousticProfile.airOffsetDb).coerceIn(-8.5f, 4f)
         }
 
+        val adjustedVocals = (vocals + acousticProfile.vocalsOffsetDb).coerceIn(-6f, 6f)
         val midAir = ((upperSmooth * 0.45f) + (silkAir * 0.55f)).coerceIn(-7.5f, 3f)
 
         return floatArrayOf(
@@ -93,8 +95,8 @@ data class BoostSettings(
             scaledPunch,
             scaledWrap,
             scaledBody,
-            (vocals * 0.5f + depthNorm * 0.4f).coerceIn(-3f, 4f),
-            vocals.coerceIn(-6f, 6f),
+            (adjustedVocals * 0.5f + depthNorm * 0.4f).coerceIn(-3f, 4f),
+            adjustedVocals,
             upperSmooth,
             midAir,
             silkAir
@@ -146,5 +148,7 @@ data class BoostRuntimeStatus(
     val playingTrackTitle: String = "",
     val playingTrackArtist: String = "",
     val shuffleEnabled: Boolean = false,
-    val repeatMode: PlaylistRepeatMode = PlaylistRepeatMode.ALL
+    val repeatMode: PlaylistRepeatMode = PlaylistRepeatMode.ALL,
+    val abBypassActive: Boolean = false,
+    val sleepTimerRemainingSec: Int = 0
 )

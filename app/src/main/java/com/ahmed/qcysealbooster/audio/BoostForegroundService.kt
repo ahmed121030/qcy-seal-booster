@@ -22,6 +22,8 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import android.os.SystemClock
+import com.ahmed.qcysealbooster.BuildConfig
 import com.ahmed.qcysealbooster.MainActivity
 import com.ahmed.qcysealbooster.R
 import com.ahmed.qcysealbooster.model.ActiveSessionStatus
@@ -52,6 +54,31 @@ class BoostForegroundService : Service() {
     private val engines = linkedMapOf<Int, DspSessionEngine>()
     private val sessionPackages = linkedMapOf<Int, String>()
     private var receiversRegistered = false
+    private var abBypassActive = false
+    private var sleepTimerEndElapsedMs = 0L
+
+    private val sleepTimerRunnable = object : Runnable {
+        override fun run() {
+            if (sleepTimerEndElapsedMs <= 0L) return
+            val remainingMs = sleepTimerEndElapsedMs - SystemClock.elapsedRealtime()
+            if (remainingMs <= 0L) {
+                finishSleepTimer()
+                return
+            }
+            val remainingSec = ((remainingMs + 999L) / 1000L).toInt().coerceAtLeast(1)
+            val fadeFactor = if (remainingMs <= 10_000L) {
+                (remainingMs / 10_000f).coerceIn(0.05f, 1.0f)
+            } else {
+                1.0f
+            }
+            testPlayer.setSleepFadeFactor(fadeFactor)
+            BoostRepository.updateRuntime { it.copy(sleepTimerRemainingSec = remainingSec) }
+            if (remainingSec % 15 == 0 || remainingSec <= 10) {
+                updateNotificationIfNeeded()
+            }
+            mainHandler.postDelayed(this, 1000L)
+        }
+    }
 
     private val sessionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -154,12 +181,29 @@ class BoostForegroundService : Service() {
         val settings = BoostRepository.settings.value
         when (intent?.action) {
             ACTION_PANIC_STOP -> {
+                cancelSleepTimer()
+                abBypassActive = false
                 testPlayer.stop()
                 BoostRepository.updateSettings(this) { it.copy(masterEnabled = false) }
+                BoostRepository.updateRuntime { it.copy(abBypassActive = false) }
                 releaseAllEngines()
                 stopForegroundCompat()
                 stopSelf()
                 return START_NOT_STICKY
+            }
+            ACTION_SET_AB_BYPASS -> {
+                abBypassActive = intent.getBooleanExtra(EXTRA_AB_BYPASS, false)
+                BoostRepository.updateRuntime { it.copy(abBypassActive = abBypassActive) }
+                syncAllEngines(settings)
+                updateNotificationIfNeeded()
+            }
+            ACTION_SET_SLEEP_TIMER -> {
+                val minutes = intent.getIntExtra(EXTRA_TIMER_MINUTES, 0).coerceIn(0, 180)
+                if (minutes <= 0) {
+                    cancelSleepTimer()
+                } else {
+                    startSleepTimer(minutes)
+                }
             }
             ACTION_TOGGLE_BOOST -> {
                 BoostRepository.updateSettings(this) { it.copy(masterEnabled = !it.masterEnabled) }
@@ -234,6 +278,9 @@ class BoostForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(sleepTimerRunnable)
+        sleepTimerEndElapsedMs = 0L
+        testPlayer.setSleepFadeFactor(1.0f)
         testPlayer.stop()
         releaseAllEngines()
         unregisterAudioReceivers()
@@ -245,11 +292,45 @@ class BoostForegroundService : Service() {
             it.copy(
                 serviceRunning = false,
                 testAudioPlaying = false,
+                abBypassActive = false,
+                sleepTimerRemainingSec = 0,
                 sessions = emptyList()
             )
         }
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    private fun startSleepTimer(minutes: Int) {
+        mainHandler.removeCallbacks(sleepTimerRunnable)
+        sleepTimerEndElapsedMs = SystemClock.elapsedRealtime() + minutes * 60_000L
+        testPlayer.setSleepFadeFactor(1.0f)
+        BoostRepository.updateRuntime { it.copy(sleepTimerRemainingSec = minutes * 60) }
+        updateNotificationIfNeeded()
+        mainHandler.postDelayed(sleepTimerRunnable, 1000L)
+    }
+
+    private fun cancelSleepTimer() {
+        mainHandler.removeCallbacks(sleepTimerRunnable)
+        sleepTimerEndElapsedMs = 0L
+        testPlayer.setSleepFadeFactor(1.0f)
+        BoostRepository.updateRuntime { it.copy(sleepTimerRemainingSec = 0) }
+        updateNotificationIfNeeded()
+    }
+
+    private fun finishSleepTimer() {
+        mainHandler.removeCallbacks(sleepTimerRunnable)
+        sleepTimerEndElapsedMs = 0L
+        abBypassActive = false
+        testPlayer.stop()
+        testPlayer.setSleepFadeFactor(1.0f)
+        MediaSessionListenerService.pauseIfPlaying()
+        BoostRepository.updateSettings(this) { it.copy(masterEnabled = false) }
+        BoostRepository.updateRuntime {
+            it.copy(sleepTimerRemainingSec = 0, abBypassActive = false)
+        }
+        releaseAllEngines()
+        updateNotificationIfNeeded()
     }
 
     private fun resolveActiveQueue(): List<LocalAudioTrack> {
@@ -371,7 +452,12 @@ class BoostForegroundService : Service() {
     }
 
     private fun syncAllEngines(settings: BoostSettings = BoostRepository.settings.value) {
-        if (settings.globalMixEnabled) {
+        val effectiveSettings = if (abBypassActive) {
+            settings.copy(masterEnabled = false)
+        } else {
+            settings
+        }
+        if (effectiveSettings.globalMixEnabled) {
             sessionPackages.putIfAbsent(0, "Global Mix (System)")
         } else if (sessionPackages.containsKey(0)) {
             sessionPackages.remove(0)
@@ -380,7 +466,7 @@ class BoostForegroundService : Service() {
 
         for ((sessionId, pkgName) in sessionPackages.toMap()) {
             val engine = engines.getOrPut(sessionId) { DspSessionEngine(sessionId, pkgName) }
-            engine.apply(settings)
+            engine.apply(effectiveSettings)
         }
 
         val statuses = sessionPackages.entries.map { (id, pkg) ->
@@ -481,10 +567,10 @@ class BoostForegroundService : Service() {
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "QCY Seal Booster DSP",
+            getString(R.string.boost_channel_name),
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Keeps headphone ocean bass, boost, and Slowed+Reverb active in background"
+            description = "Keeps bass enhancement, Ocean Depth, and Slowed+Reverb active in background"
             setShowBadge(false)
         }
         notificationManager.createNotificationChannel(channel)
@@ -513,17 +599,20 @@ class BoostForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = if (settings.masterEnabled) {
-            "Boost ON • ${settings.boostPercent}% | Depth ${settings.oceanDepthPercent}%"
-        } else {
-            "Boost Bypassed • Standby"
+        val sleepSec = BoostRepository.runtime.value.sleepTimerRemainingSec
+        val sleepSuffix = if (sleepSec > 0) " • Sleep ${sleepSec / 60}m" else ""
+
+        val title = when {
+            abBypassActive -> "A/B Compare • Original Stock Sound"
+            settings.masterEnabled -> "Boost ON • ${settings.boostPercent}% | Depth ${settings.oceanDepthPercent}%$sleepSuffix"
+            else -> "Boost Bypassed • Standby$sleepSuffix"
         }
 
         val speedTag = "${"%.2f".format(settings.playbackSpeed)}x"
         val text = if (settings.masterEnabled) {
             "${settings.preset.title} • $speedTag | Reverb ${settings.reverbPercent}%"
         } else {
-            "Tap Enable to resume Ocean Seal DSP"
+            getString(R.string.boost_standby_subtitle)
         }
 
         val toggleLabel = if (settings.masterEnabled) "Bypass" else "Enable"
@@ -541,29 +630,33 @@ class BoostForegroundService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "qcy_seal_booster_channel"
+        private val CHANNEL_ID = "${BuildConfig.APPLICATION_ID}_dsp_channel"
         private const val NOTIFICATION_ID = 3001
         private const val VOLUME_CHANGED_ACTION = "android.media.VOLUME_CHANGED_ACTION"
 
-        const val ACTION_START_OR_SYNC = "com.ahmed.qcysealbooster.action.START_OR_SYNC"
-        const val ACTION_PANIC_STOP = "com.ahmed.qcysealbooster.action.PANIC_STOP"
-        const val ACTION_TOGGLE_BOOST = "com.ahmed.qcysealbooster.action.TOGGLE_BOOST"
-        const val ACTION_TOGGLE_TEST_AUDIO = "com.ahmed.qcysealbooster.action.TOGGLE_TEST_AUDIO"
-        const val ACTION_SET_CUSTOM_TRACK = "com.ahmed.qcysealbooster.action.SET_CUSTOM_TRACK"
-        const val ACTION_CLEAR_CUSTOM_TRACK = "com.ahmed.qcysealbooster.action.CLEAR_CUSTOM_TRACK"
-        const val ACTION_REFRESH_STATUS = "com.ahmed.qcysealbooster.action.REFRESH_STATUS"
-        const val ACTION_PLAY_QUEUE_TRACK = "com.ahmed.qcysealbooster.action.PLAY_QUEUE_TRACK"
-        const val ACTION_PLAYLIST_PLAY_ALL = "com.ahmed.qcysealbooster.action.PLAYLIST_PLAY_ALL"
-        const val ACTION_PLAYLIST_NEXT = "com.ahmed.qcysealbooster.action.PLAYLIST_NEXT"
-        const val ACTION_PLAYLIST_PREV = "com.ahmed.qcysealbooster.action.PLAYLIST_PREV"
-        const val ACTION_TOGGLE_SHUFFLE = "com.ahmed.qcysealbooster.action.TOGGLE_SHUFFLE"
-        const val ACTION_CYCLE_REPEAT = "com.ahmed.qcysealbooster.action.CYCLE_REPEAT"
-        const val ACTION_RELOAD_PLAYLISTS = "com.ahmed.qcysealbooster.action.RELOAD_PLAYLISTS"
+        val ACTION_START_OR_SYNC = "${BuildConfig.APPLICATION_ID}.action.START_OR_SYNC"
+        val ACTION_PANIC_STOP = "${BuildConfig.APPLICATION_ID}.action.PANIC_STOP"
+        val ACTION_TOGGLE_BOOST = "${BuildConfig.APPLICATION_ID}.action.TOGGLE_BOOST"
+        val ACTION_TOGGLE_TEST_AUDIO = "${BuildConfig.APPLICATION_ID}.action.TOGGLE_TEST_AUDIO"
+        val ACTION_SET_CUSTOM_TRACK = "${BuildConfig.APPLICATION_ID}.action.SET_CUSTOM_TRACK"
+        val ACTION_CLEAR_CUSTOM_TRACK = "${BuildConfig.APPLICATION_ID}.action.CLEAR_CUSTOM_TRACK"
+        val ACTION_REFRESH_STATUS = "${BuildConfig.APPLICATION_ID}.action.REFRESH_STATUS"
+        val ACTION_PLAY_QUEUE_TRACK = "${BuildConfig.APPLICATION_ID}.action.PLAY_QUEUE_TRACK"
+        val ACTION_PLAYLIST_PLAY_ALL = "${BuildConfig.APPLICATION_ID}.action.PLAYLIST_PLAY_ALL"
+        val ACTION_PLAYLIST_NEXT = "${BuildConfig.APPLICATION_ID}.action.PLAYLIST_NEXT"
+        val ACTION_PLAYLIST_PREV = "${BuildConfig.APPLICATION_ID}.action.PLAYLIST_PREV"
+        val ACTION_TOGGLE_SHUFFLE = "${BuildConfig.APPLICATION_ID}.action.TOGGLE_SHUFFLE"
+        val ACTION_CYCLE_REPEAT = "${BuildConfig.APPLICATION_ID}.action.CYCLE_REPEAT"
+        val ACTION_RELOAD_PLAYLISTS = "${BuildConfig.APPLICATION_ID}.action.RELOAD_PLAYLISTS"
+        val ACTION_SET_AB_BYPASS = "${BuildConfig.APPLICATION_ID}.action.SET_AB_BYPASS"
+        val ACTION_SET_SLEEP_TIMER = "${BuildConfig.APPLICATION_ID}.action.SET_SLEEP_TIMER"
 
         const val EXTRA_TRACK_URI = "extra_track_uri"
         const val EXTRA_TRACK_LABEL = "extra_track_label"
         const val EXTRA_TRACK_ID = "extra_track_id"
         const val EXTRA_PLAYLIST_ID = "extra_playlist_id"
+        const val EXTRA_AB_BYPASS = "extra_ab_bypass"
+        const val EXTRA_TIMER_MINUTES = "extra_timer_minutes"
 
         private fun startForegroundSafe(context: Context, intent: Intent) {
             try {
@@ -601,6 +694,20 @@ class BoostForegroundService : Service() {
             val intent = Intent(context, BoostForegroundService::class.java)
                 .setAction(ACTION_PLAYLIST_PLAY_ALL)
                 .putExtra(EXTRA_PLAYLIST_ID, playlistId)
+            startForegroundSafe(context, intent)
+        }
+
+        fun setAbBypass(context: Context, active: Boolean) {
+            val intent = Intent(context, BoostForegroundService::class.java)
+                .setAction(ACTION_SET_AB_BYPASS)
+                .putExtra(EXTRA_AB_BYPASS, active)
+            startForegroundSafe(context, intent)
+        }
+
+        fun setSleepTimer(context: Context, minutes: Int) {
+            val intent = Intent(context, BoostForegroundService::class.java)
+                .setAction(ACTION_SET_SLEEP_TIMER)
+                .putExtra(EXTRA_TIMER_MINUTES, minutes)
             startForegroundSafe(context, intent)
         }
     }

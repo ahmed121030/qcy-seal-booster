@@ -20,6 +20,7 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.Toast
@@ -36,12 +37,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.ahmed.qcysealbooster.ads.AdControllerCallbacks
+import com.ahmed.qcysealbooster.ads.PlatformAdController
 import com.ahmed.qcysealbooster.audio.BoostForegroundService
 import com.ahmed.qcysealbooster.audio.BoostRepository
 import com.ahmed.qcysealbooster.audio.LocalMusicScanner
 import com.ahmed.qcysealbooster.audio.MediaSessionListenerService
 import com.ahmed.qcysealbooster.audio.PlaylistStore
 import com.ahmed.qcysealbooster.databinding.ActivityMainBinding
+import com.ahmed.qcysealbooster.model.AcousticProfile
 import com.ahmed.qcysealbooster.model.BoostPreset
 import com.ahmed.qcysealbooster.model.BoostRuntimeStatus
 import com.ahmed.qcysealbooster.model.BoostSettings
@@ -53,6 +57,7 @@ import com.ahmed.qcysealbooster.ui.LiquidPillSlider
 import com.ahmed.qcysealbooster.ui.ParallelGlassCoordinator
 import com.ahmed.qcysealbooster.ui.SliderEffectStyle
 import com.ahmed.qcysealbooster.ui.SpotifyPlaylistAdapter
+import com.ahmed.qcysealbooster.ui.StudioDialogs
 import com.example.liquidglass.GlassAccessibilityMode
 import com.example.liquidglass.GlassMaterial
 import com.example.liquidglass.LiquidGlassButton
@@ -93,6 +98,14 @@ class MainActivity : AppCompatActivity() {
     private var lastViewportHScrollX = Int.MIN_VALUE
     private var detectedDisplayHz = 60
     private var activeToast: Toast? = null
+    private val adController = PlatformAdController()
+    private var sysBarsLeft = 0
+    private var sysBarsTop = 0
+    private var sysBarsRight = 0
+    private var sysBarsBottom = 0
+    private var currentBannerHeightPx = 0
+    private var abTouchDownMs = 0L
+    private var isAbBypassNow = false
     private val postLayoutSyncRunnable = Runnable {
         if (isFinishing || isDestroyed) return@Runnable
         glassCacheDirty = true
@@ -164,6 +177,12 @@ class MainActivity : AppCompatActivity() {
         requestMaxRefreshRate()
         showLastCrashIfAny()
 
+        if (!BuildConfig.ENABLE_ADS) {
+            binding.cardAdFreePass.visibility = View.GONE
+            binding.btnAdPrivacy.visibility = View.GONE
+            binding.adBannerDock.visibility = View.GONE
+        }
+
         applyEdgeToEdgePadding()
         setupLiquidGlassSystem()
         setupPlaylistRecyclerView()
@@ -177,10 +196,14 @@ class MainActivity : AppCompatActivity() {
 
         setupListeners()
         observeState()
+        attachAdsController()
 
         BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_START_OR_SYNC)
         handleIncomingAudioIntent(intent)
         refreshBackgroundAndLibrary()
+        if (BuildConfig.IS_PLAY_STORE && !BoostRepository.hasCompletedOnboarding(this)) {
+            binding.rootStage.post { openOnboardingDialog() }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -192,6 +215,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         requestMaxRefreshRate()
+        adController.onResume()
         BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_REFRESH_STATUS)
         refreshBackgroundAndLibrary()
         val usingGl = isUsingGlPipeline()
@@ -210,6 +234,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        adController.onPause()
+        if (abTouchDownMs > 0L) {
+            abTouchDownMs = 0L
+            BoostForegroundService.setAbBypass(this, false)
+        }
         binding.liquidBackdrop.setWindowPaused(true)
         binding.glGlassStage.setWindowPaused(true)
         binding.boostMeter.setWindowPaused(true)
@@ -218,6 +247,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        adController.onDestroy()
         binding.rootStage.removeCallbacks(postLayoutSyncRunnable)
         activeToast?.cancel()
         activeToast = null
@@ -317,33 +347,121 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyEdgeToEdgePadding() {
-        val basePadH = (16f * resources.displayMetrics.density).roundToInt()
-        val basePadTop = (16f * resources.displayMetrics.density).roundToInt()
-        val basePadBottom = (40f * resources.displayMetrics.density).roundToInt()
-
-        ViewCompat.setOnApplyWindowInsetsListener(binding.contentContainer) { view, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.rootStage) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(
-                basePadH + bars.left,
-                basePadTop + bars.top,
-                basePadH + bars.right,
-                basePadBottom + bars.bottom
-            )
+            sysBarsLeft = bars.left
+            sysBarsTop = bars.top
+            sysBarsRight = bars.right
+            sysBarsBottom = bars.bottom
+            updateBottomLayoutOffsets()
             insets
         }
     }
 
+    private fun updateBottomLayoutOffsets() {
+        val basePadH = (16f * resources.displayMetrics.density).roundToInt()
+        val basePadTop = (16f * resources.displayMetrics.density).roundToInt()
+        val basePadBottom = (40f * resources.displayMetrics.density).roundToInt()
+        val adDockTopPad = (4f * resources.displayMetrics.density).roundToInt()
+
+        binding.adBannerDock.setPadding(
+            sysBarsLeft,
+            adDockTopPad,
+            sysBarsRight,
+            sysBarsBottom
+        )
+
+        val scrollLp = binding.scrollEdgeBottom.layoutParams as? FrameLayout.LayoutParams
+        if (scrollLp != null && scrollLp.bottomMargin != currentBannerHeightPx) {
+            scrollLp.bottomMargin = currentBannerHeightPx
+            binding.scrollEdgeBottom.layoutParams = scrollLp
+        }
+
+        binding.contentContainer.setPadding(
+            basePadH + sysBarsLeft,
+            basePadTop + sysBarsTop,
+            basePadH + sysBarsRight,
+            basePadBottom + sysBarsBottom + currentBannerHeightPx
+        )
+        glassCacheDirty = true
+        glQuadsDirty = true
+    }
+
+    private fun attachAdsController() {
+        adController.attach(
+            activity = this,
+            bannerHost = binding.adBannerDock,
+            listener = object : AdControllerCallbacks {
+                override fun onAdPassChanged(
+                    adFreeRemainingMs: Long,
+                    rewardedReady: Boolean,
+                    privacyOptionsRequired: Boolean,
+                    statusMessage: String?
+                ) {
+                    if (isFinishing || isDestroyed) return
+                    val active = adFreeRemainingMs > 0L
+                    if (active) {
+                        val totalSec = (adFreeRemainingMs / 1000L).toInt()
+                        val hrs = totalSec / 3600
+                        val mins = (totalSec % 3600) / 60
+                        val secs = totalSec % 60
+                        val clock = "%02d:%02d:%02d".format(hrs, mins, secs)
+                        binding.tvAdPassStatus.text = getString(R.string.ad_pass_desc_active, clock)
+                        binding.btnUnlockAdFree.text = getString(R.string.ad_pass_btn_active)
+                        binding.btnUnlockAdFree.isEnabled = false
+                    } else {
+                        binding.tvAdPassStatus.text = getString(R.string.ad_pass_desc_idle)
+                        binding.btnUnlockAdFree.text = getString(R.string.ad_pass_btn_unlock)
+                        binding.btnUnlockAdFree.isEnabled = true
+                    }
+                    if (statusMessage == "AD_FREE_UNLOCKED") {
+                        showGlassToast(getString(R.string.ad_pass_unlocked_toast))
+                    }
+                }
+
+                override fun onBannerVisibilityChanged(visible: Boolean, bannerHeightPx: Int) {
+                    if (isFinishing || isDestroyed) return
+                    currentBannerHeightPx = if (visible) bannerHeightPx else 0
+                    updateBottomLayoutOffsets()
+                }
+            }
+        )
+    }
+
+    private fun openOnboardingDialog() {
+        val currentProfile = BoostRepository.settings.value.acousticProfile
+        StudioDialogs.showWelcomeOnboarding(this, currentProfile) { chosen, changed ->
+            BoostRepository.markOnboardingCompleted(this)
+            if (changed) {
+                BoostRepository.updateSettings(this) { s ->
+                    s.copy(
+                        acousticProfile = chosen,
+                        boostPercent = chosen.recommendedBoostPercent,
+                        bassSlamPercent = chosen.recommendedBassPercent,
+                        oceanDepthPercent = chosen.recommendedDepthPercent
+                    )
+                }
+                BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_START_OR_SYNC)
+                showGlassToast(getString(chosen.hintRes))
+            }
+        }
+    }
+
     private fun setupLiquidGlassSystem() {
-        glassPanels = listOf(
+        val panels = mutableListOf(
             binding.cardHeader,
             binding.cardNowPlaying,
             binding.cardHero,
             binding.cardSpotifyPlaylist,
             binding.cardSlowedReverb,
             binding.cardPresets,
-            binding.cardEq,
-            binding.cardEngine
+            binding.cardEq
         )
+        if (BuildConfig.ENABLE_ADS) {
+            panels.add(binding.cardAdFreePass)
+        }
+        panels.add(binding.cardEngine)
+        glassPanels = panels
         sliderGlasses = listOf(
             binding.glassSliderBoost,
             binding.glassSliderDepth,
@@ -357,7 +475,8 @@ class MainActivity : AppCompatActivity() {
             binding.glassEq4,
             binding.glassEq5
         )
-        glassButtons = listOf(
+        val buttons = mutableListOf(
+            binding.btnGuidePrivacy,
             binding.btnEnableAutoDetect,
             binding.btnBgPrev,
             binding.btnBgPlayPause,
@@ -365,6 +484,7 @@ class MainActivity : AppCompatActivity() {
             binding.btnBgSyncHook,
             binding.btnPlayMatchedLocal,
             binding.btnHandPressMax,
+            binding.btnAbCompare,
             binding.btnPanicKill,
             binding.btnPlPlayAll,
             binding.btnPlNew,
@@ -378,11 +498,15 @@ class MainActivity : AppCompatActivity() {
             binding.btnScanSongs,
             binding.btnPlayTest,
             binding.btnPickTrack,
-            binding.btnResetSpeed,
-            binding.btnBluetoothSettings,
-            binding.btnDevOptions,
-            binding.btnSoundSettings
+            binding.btnResetSpeed
         )
+        if (BuildConfig.ENABLE_ADS) {
+            buttons.add(binding.btnUnlockAdFree)
+        }
+        buttons.add(binding.btnBluetoothSettings)
+        buttons.add(binding.btnDevOptions)
+        buttons.add(binding.btnSoundSettings)
+        glassButtons = buttons
         optionItems = listOf(
             binding.optLiquidGlass,
             binding.optAmoled,
@@ -873,68 +997,68 @@ class MainActivity : AppCompatActivity() {
     private fun configureSliders() {
         binding.sliderBoost.configure(
             from = 100f, to = 1000f, step = 5f, initial = 240f,
-            label = "Loudness Boost", suffix = "%", decimals = 0,
+            label = getString(R.string.slider_boost_label), suffix = "%", decimals = 0,
             startColor = Color.parseColor("#00D8FF"), endColor = Color.parseColor("#6D4AFF"),
             style = SliderEffectStyle.SOUND_BOOST
         )
         binding.sliderOceanDepth.configure(
             from = 0f, to = 100f, step = 1f, initial = 75f,
-            label = "عمق البحر (Ocean Depth)", suffix = "%", decimals = 0,
+            label = getString(R.string.slider_depth_label), suffix = "%", decimals = 0,
             startColor = Color.parseColor("#00B8D4"), endColor = Color.parseColor("#2979FF"),
             style = SliderEffectStyle.OCEAN_WAVES
         )
         binding.sliderBass.configure(
             from = 0f, to = 100f, step = 1f, initial = 65f,
-            label = "بيز خفي عميق (Felt Sub)", suffix = "%", decimals = 0,
+            label = getString(R.string.slider_bass_label), suffix = "%", decimals = 0,
             startColor = Color.parseColor("#7C4DFF"), endColor = Color.parseColor("#FF4D8D"),
             style = SliderEffectStyle.BASS_PULSE
         )
         binding.sliderImmersion.configure(
             from = 0f, to = 100f, step = 1f, initial = 65f,
-            label = "جوا الأغنية (Binaural 3D)", suffix = "%", decimals = 0,
+            label = getString(R.string.slider_immersion_label), suffix = "%", decimals = 0,
             startColor = Color.parseColor("#5C6BFF"), endColor = Color.parseColor("#00E5FF"),
             style = SliderEffectStyle.SPATIAL_ORBIT
         )
         binding.sliderSpeed.configure(
             from = 0.25f, to = 5.00f, step = 0.05f, initial = 1.00f,
-            label = "السرعة (Slowed / Fast)", suffix = "x", decimals = 2,
+            label = getString(R.string.slider_speed_label), suffix = "x", decimals = 2,
             startColor = Color.parseColor("#1CE89E"), endColor = Color.parseColor("#00C4FF"),
             style = SliderEffectStyle.SPEED_TIME
         )
         binding.sliderReverb.configure(
             from = 0f, to = 100f, step = 1f, initial = 0f,
-            label = "Ocean Hall Reverb (صدى)", suffix = "%", decimals = 0,
+            label = getString(R.string.slider_reverb_label), suffix = "%", decimals = 0,
             startColor = Color.parseColor("#6D4AFF"), endColor = Color.parseColor("#00E5FF"),
             style = SliderEffectStyle.REVERB_ECHO
         )
 
         binding.sliderEqSub.configure(
             from = -4f, to = 9f, step = 0.5f, initial = 6.0f,
-            label = "Sub Weight (45 Hz)", suffix = " dB", plusSign = true, decimals = 1,
+            label = getString(R.string.slider_eq_sub_label), suffix = " dB", plusSign = true, decimals = 1,
             startColor = Color.parseColor("#6D4AFF"), endColor = Color.parseColor("#FF4D8D"),
             style = SliderEffectStyle.EQ_SHIMMER
         )
         binding.sliderEqPunch.configure(
             from = -4f, to = 8f, step = 0.5f, initial = 4.2f,
-            label = "Kick Softness (80 Hz)", suffix = " dB", plusSign = true, decimals = 1,
+            label = getString(R.string.slider_eq_punch_label), suffix = " dB", plusSign = true, decimals = 1,
             startColor = Color.parseColor("#FF5C8D"), endColor = Color.parseColor("#9C4DFF"),
             style = SliderEffectStyle.EQ_SHIMMER
         )
         binding.sliderEqWarmth.configure(
             from = -4f, to = 7f, step = 0.5f, initial = 3.5f,
-            label = "Liquid Body (140 Hz)", suffix = " dB", plusSign = true, decimals = 1,
+            label = getString(R.string.slider_eq_warmth_label), suffix = " dB", plusSign = true, decimals = 1,
             startColor = Color.parseColor("#7C4DFF"), endColor = Color.parseColor("#4DA6FF"),
             style = SliderEffectStyle.EQ_SHIMMER
         )
         binding.sliderEqVocals.configure(
             from = -6f, to = 6f, step = 0.5f, initial = 0.5f,
-            label = "Vocal Core (1 kHz)", suffix = " dB", plusSign = true, decimals = 1,
+            label = getString(R.string.slider_eq_vocals_label), suffix = " dB", plusSign = true, decimals = 1,
             startColor = Color.parseColor("#00C4FF"), endColor = Color.parseColor("#49F2B8"),
             style = SliderEffectStyle.EQ_SHIMMER
         )
         binding.sliderEqAir.configure(
             from = -8f, to = 4f, step = 0.5f, initial = -5.2f,
-            label = "Ocean Silk (Highs)", suffix = " dB", plusSign = true, decimals = 1,
+            label = getString(R.string.slider_eq_air_label), suffix = " dB", plusSign = true, decimals = 1,
             startColor = Color.parseColor("#00B8D4"), endColor = Color.parseColor("#00E5FF"),
             style = SliderEffectStyle.EQ_SHIMMER
         )
@@ -952,6 +1076,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     private fun setupListeners() {
         binding.switchMaster.setOnCheckedChangeListener { _, checked ->
             if (isProgrammaticUiUpdate) return@setOnCheckedChangeListener
@@ -959,8 +1084,15 @@ class MainActivity : AppCompatActivity() {
             BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_START_OR_SYNC)
         }
 
+        binding.btnGuidePrivacy.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            openOnboardingDialog()
+        }
+
         binding.btnEnableAutoDetect.setOnClickListener {
-            openSettingsSafe(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            StudioDialogs.showNotificationDisclosure(this) {
+                openSettingsSafe(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            }
         }
 
         binding.btnBgPrev.setOnClickListener {
@@ -978,7 +1110,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnBgSyncHook.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             MediaSessionListenerService.nudgeSessionBroadcast()
-            showGlassToast("Synced background audio hook")
+            showGlassToast(getString(R.string.bg_synced_toast))
         }
 
         binding.btnPlayMatchedLocal.setOnClickListener {
@@ -1093,7 +1225,29 @@ class MainActivity : AppCompatActivity() {
         binding.btnPanicKill.setOnClickListener { v ->
             v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_PANIC_STOP)
-            showGlassToast("Boost killed & bypassed")
+            showGlassToast(getString(R.string.toast_boost_killed))
+        }
+
+        binding.btnAbCompare.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    abTouchDownMs = System.currentTimeMillis()
+                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    BoostForegroundService.setAbBypass(this, true)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val heldMs = System.currentTimeMillis() - abTouchDownMs
+                    abTouchDownMs = 0L
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                    BoostForegroundService.setAbBypass(this, false)
+                    if (event.actionMasked == MotionEvent.ACTION_UP && heldMs in 0..160L) {
+                        v.performClick()
+                        showGlassToast(getString(R.string.btn_ab_hint_toast))
+                    }
+                }
+            }
+            true
         }
 
         binding.sliderBoost.onValueChangedListener = { value, fromUser ->
@@ -1222,6 +1376,72 @@ class MainActivity : AppCompatActivity() {
             pickAudioLauncher.launch(arrayOf("audio/*"))
         }
 
+        binding.chipGroupSleepTimer.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isProgrammaticUiUpdate || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
+            val mins = when (checkedIds.first()) {
+                R.id.chipSleep15 -> 15
+                R.id.chipSleep30 -> 30
+                R.id.chipSleep45 -> 45
+                R.id.chipSleep60 -> 60
+                else -> 0
+            }
+            BoostForegroundService.setSleepTimer(this, mins)
+            if (mins > 0) {
+                showGlassToast(getString(R.string.sleep_timer_toast_set, mins))
+            } else {
+                showGlassToast(getString(R.string.sleep_timer_toast_off))
+            }
+        }
+
+        binding.chipGroupAcousticProfile.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isProgrammaticUiUpdate || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
+            val profile = when (checkedIds.first()) {
+                R.id.chipProfileInEar -> AcousticProfile.IN_EAR_TWS
+                R.id.chipProfileSpeaker -> AcousticProfile.PHONE_SPEAKER
+                R.id.chipProfileStudio -> AcousticProfile.STUDIO_FLAT
+                else -> AcousticProfile.OVER_EAR_ANC
+            }
+            BoostRepository.updateSettings(this) { it.copy(acousticProfile = profile) }
+            BoostForegroundService.sendAction(this, BoostForegroundService.ACTION_START_OR_SYNC)
+            showGlassToast("${getString(profile.titleRes)}: ${getString(profile.hintRes)}")
+        }
+
+        binding.btnUnlockAdFree.setOnClickListener { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            val shown = adController.showRewardedAdFreePass(this)
+            if (!shown) {
+                showGlassToast(getString(R.string.ad_pass_loading))
+            }
+        }
+
+        binding.btnPrivacyPolicy.setOnClickListener {
+            StudioDialogs.showPrivacyPolicy(this)
+        }
+
+        binding.btnAdPrivacy.setOnClickListener {
+            adController.showPrivacyOptionsForm(this) {
+                StudioDialogs.showAdPrivacyUnavailableInfo(this)
+            }
+        }
+
+        binding.btnLicenses.setOnClickListener {
+            StudioDialogs.showOpenSourceLicenses(this)
+        }
+
+        binding.btnShareApp.setOnClickListener {
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(
+                    Intent.EXTRA_TEXT,
+                    "${getString(R.string.app_name)} — 120 FPS Liquid Glass Bass Booster, Equalizer & Slowed + Reverb Studio: https://play.google.com/store/apps/details?id=${packageName}"
+                )
+            }
+            try {
+                startActivity(Intent.createChooser(shareIntent, getString(R.string.legal_share)))
+            } catch (_: Throwable) {
+            }
+        }
+
         binding.btnBluetoothSettings.setOnClickListener {
             openSettingsSafe(Settings.ACTION_BLUETOOTH_SETTINGS)
         }
@@ -1264,18 +1484,18 @@ class MainActivity : AppCompatActivity() {
         isProgrammaticUiUpdate = true
         try {
             binding.switchMaster.isChecked = s.masterEnabled
-            binding.switchMaster.text = if (s.masterEnabled) "ON" else "OFF"
+            binding.switchMaster.text = getString(if (s.masterEnabled) R.string.switch_on else R.string.switch_off)
 
             applyLiquidGlassEnabled(s.liquidGlassEnabled)
 
             binding.liquidBackdrop.setVisualState(
-                s.masterEnabled,
+                s.masterEnabled && !isAbBypassNow,
                 maxOf(s.bassSlamPercent, s.oceanDepthPercent),
                 s.amoledMode,
                 lowPower = !s.liquidGlassEnabled
             )
             binding.glGlassStage.setVisualState(
-                s.masterEnabled,
+                s.masterEnabled && !isAbBypassNow,
                 maxOf(s.bassSlamPercent, s.oceanDepthPercent),
                 s.amoledMode
             )
@@ -1284,7 +1504,7 @@ class MainActivity : AppCompatActivity() {
                 s.bassSlamPercent,
                 s.oceanDepthPercent,
                 s.immersionPercent,
-                s.masterEnabled,
+                s.masterEnabled && !isAbBypassNow,
                 lowPower = !s.liquidGlassEnabled
             )
 
@@ -1296,7 +1516,7 @@ class MainActivity : AppCompatActivity() {
             binding.sliderReverb.value = s.reverbPercent.toFloat()
             binding.switchSlowedPitch.isChecked = s.linkSlowedPitch
 
-            binding.tvPresetSubtitle.text = s.preset.subtitle
+            binding.tvPresetSubtitle.text = getString(s.preset.subtitleRes)
             val chipId = when (s.preset) {
                 BoostPreset.OCEAN_IMMERSION -> R.id.chipOceanDepth
                 BoostPreset.SLOWED_REVERB -> R.id.chipSlowedReverb
@@ -1307,6 +1527,17 @@ class MainActivity : AppCompatActivity() {
             }
             if (binding.chipGroupPresets.checkedChipId != chipId) {
                 binding.chipGroupPresets.check(chipId)
+            }
+
+            binding.tvAcousticProfileHint.text = getString(s.acousticProfile.hintRes)
+            val profileChipId = when (s.acousticProfile) {
+                AcousticProfile.OVER_EAR_ANC -> R.id.chipProfileOverEar
+                AcousticProfile.IN_EAR_TWS -> R.id.chipProfileInEar
+                AcousticProfile.PHONE_SPEAKER -> R.id.chipProfileSpeaker
+                AcousticProfile.STUDIO_FLAT -> R.id.chipProfileStudio
+            }
+            if (binding.chipGroupAcousticProfile.checkedChipId != profileChipId) {
+                binding.chipGroupAcousticProfile.check(profileChipId)
             }
 
             binding.sliderEqSub.value =
@@ -1339,6 +1570,38 @@ class MainActivity : AppCompatActivity() {
         val btTag = if (r.isBluetoothHeadset) "🎧 " else "🔊 "
         binding.tvOutputDevice.text = "$btTag${r.connectedOutputName} • Vol ${r.mediaVolumePercent}%"
 
+        if (isAbBypassNow != r.abBypassActive) {
+            isAbBypassNow = r.abBypassActive
+            val s = BoostRepository.settings.value
+            binding.boostMeter.setMeterState(
+                s.boostPercent,
+                s.bassSlamPercent,
+                s.oceanDepthPercent,
+                s.immersionPercent,
+                s.masterEnabled && !isAbBypassNow,
+                lowPower = !s.liquidGlassEnabled
+            )
+        }
+        binding.btnAbCompare.text = getString(
+            if (r.abBypassActive) R.string.btn_ab_holding else R.string.btn_ab_hold
+        )
+
+        if (r.sleepTimerRemainingSec > 0) {
+            val mins = r.sleepTimerRemainingSec / 60
+            val secs = r.sleepTimerRemainingSec % 60
+            binding.tvSleepTimerStatus.text = getString(R.string.sleep_timer_active_fmt, mins, secs)
+        } else {
+            binding.tvSleepTimerStatus.text = getString(R.string.sleep_timer_off)
+            if (binding.chipGroupSleepTimer.checkedChipId != R.id.chipSleepOff) {
+                isProgrammaticUiUpdate = true
+                try {
+                    binding.chipGroupSleepTimer.check(R.id.chipSleepOff)
+                } finally {
+                    isProgrammaticUiUpdate = false
+                }
+            }
+        }
+
         val np = r.backgroundNowPlaying
         binding.btnEnableAutoDetect.visibility =
             if (np.notificationAccessGranted) View.GONE else View.VISIBLE
@@ -1346,16 +1609,16 @@ class MainActivity : AppCompatActivity() {
             if (np.notificationAccessGranted && np.title.isNotBlank()) View.VISIBLE else View.GONE
 
         if (!np.notificationAccessGranted) {
-            binding.tvBgAppBadge.text = "AUTO BACKGROUND DETECTOR (مطلوب إذن الإشعارات)"
-            binding.tvBgSongTitle.text = "فعّل قراءة الأغاني تلقائياً من الزرار تحت"
-            binding.tvBgSongArtist.text = "هيعرف اسم الأغنية وصورتها من Spotify / YouTube لوحده"
+            binding.tvBgAppBadge.text = getString(R.string.bg_detector_missing_perm)
+            binding.tvBgSongTitle.text = getString(R.string.bg_detector_prompt_title)
+            binding.tvBgSongArtist.text = getString(R.string.bg_detector_prompt_sub)
             binding.ivAlbumArt.setImageResource(R.drawable.ic_headphones_boost)
             binding.liquidBackdrop.setAlbumArt(null)
             binding.glGlassStage.setAlbumArt(null)
         } else if (np.title.isBlank()) {
-            binding.tvBgAppBadge.text = "AUTO DETECTOR READY • LISTENING"
-            binding.tvBgSongTitle.text = "شغّل أي أغنية في الخلفية..."
-            binding.tvBgSongArtist.text = "هتظهر هنا تلقائياً بصورتها وتحكمها"
+            binding.tvBgAppBadge.text = getString(R.string.bg_detector_ready_badge)
+            binding.tvBgSongTitle.text = getString(R.string.bg_detector_waiting_title)
+            binding.tvBgSongArtist.text = getString(R.string.bg_detector_waiting_sub)
             binding.ivAlbumArt.setImageResource(R.drawable.ic_headphones_boost)
             binding.liquidBackdrop.setAlbumArt(null)
             binding.glGlassStage.setAlbumArt(null)
@@ -1364,7 +1627,7 @@ class MainActivity : AppCompatActivity() {
             binding.tvBgAppBadge.text = "${np.appLabel.uppercase()} • $playIcon"
             binding.tvBgSongTitle.text = np.title
             binding.tvBgSongArtist.text = np.artist.ifBlank { np.packageName }
-            binding.btnBgPlayPause.text = if (np.isPlaying) "Pause" else "Play"
+            binding.btnBgPlayPause.text = if (np.isPlaying) getString(R.string.playlist_pause) else getString(R.string.playlist_play)
             if (np.albumArt != null) {
                 binding.ivAlbumArt.setImageBitmap(np.albumArt)
                 binding.liquidBackdrop.setAlbumArt(np.albumArt)
@@ -1400,7 +1663,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.tvTestTrackName.text =
             "Source: ${r.testAudioSourceLabel} • ${r.activeSpeedLabel} | ${r.reverbStatusLabel}"
-        binding.btnPlayTest.text = if (r.testAudioPlaying) "Stop" else "Play Track"
+        binding.btnPlayTest.text = getString(if (r.testAudioPlaying) R.string.studio_stop_track else R.string.studio_play_track)
 
         val diagText = buildString {
             val pipelineMode = GlassRenderData.resolvePipelineMode(
@@ -1429,7 +1692,7 @@ class MainActivity : AppCompatActivity() {
                     appendLine("[#${sess.sessionId}] ${sess.packageName} -> $state (${sess.engineLabel})")
                 }
                 if (r.sessions.none { it.sessionId > 0 } && np.title.isNotBlank()) {
-                    append("Tip: لو الأغنية شغالة من قبل البرنامج اضغط زر Sync فوق عشان يلقط الـ Session فوراً.")
+                    append("Tip: Tap Sync above if music started before opening the app.")
                 }
             }
             lastRecordedCrash?.let { crash ->
@@ -1444,22 +1707,22 @@ class MainActivity : AppCompatActivity() {
         val selectedPl = r.playlists.firstOrNull { it.id == r.selectedPlaylistId }
         val isCustom = selectedPl != null
 
-        binding.tvPlaylistTitle.text = selectedPl?.name ?: "All Phone Songs"
+        binding.tvPlaylistTitle.text = selectedPl?.name ?: getString(R.string.playlist_default_title)
         binding.btnPlEdit.visibility = if (isCustom) View.VISIBLE else View.GONE
         binding.btnPlDelete.visibility = if (isCustom) View.VISIBLE else View.GONE
-        binding.btnPlShuffle.text = if (r.shuffleEnabled) "Shuffle: ON" else "Shuffle: OFF"
-        binding.btnPlPlayAll.text = if (r.testAudioPlaying && r.playingTrackId != null) "⏸" else "▶"
+        binding.btnPlShuffle.text = getString(if (r.shuffleEnabled) R.string.playlist_shuffle_on else R.string.playlist_shuffle_off)
+        binding.btnPlPlayAll.text = getString(if (r.testAudioPlaying && r.playingTrackId != null) R.string.playlist_pause_all_icon else R.string.playlist_play_all_icon)
         binding.btnPlRepeat.text = when (r.repeatMode) {
-            PlaylistRepeatMode.ALL -> "Loop: All"
-            PlaylistRepeatMode.ONE -> "Loop: 1"
-            PlaylistRepeatMode.OFF -> "Loop: Off"
+            PlaylistRepeatMode.ALL -> getString(R.string.playlist_loop_all)
+            PlaylistRepeatMode.ONE -> getString(R.string.playlist_loop_one)
+            PlaylistRepeatMode.OFF -> getString(R.string.playlist_loop_off)
         }
 
         if (r.playingTrackId != null) {
             binding.layoutPlaylistNowBar.visibility = View.VISIBLE
-            binding.tvPlNowTitle.text = r.playingTrackTitle.ifBlank { "Playing Track" }
+            binding.tvPlNowTitle.text = r.playingTrackTitle.ifBlank { getString(R.string.playlist_now_default) }
             binding.tvPlNowMeta.text = "${r.activeSpeedLabel} • ${r.reverbStatusLabel}"
-            binding.btnPlPlayPause.text = if (r.testAudioPlaying) "Pause" else "Play"
+            binding.btnPlPlayPause.text = getString(if (r.testAudioPlaying) R.string.playlist_pause else R.string.playlist_play)
         } else {
             binding.layoutPlaylistNowBar.visibility = View.GONE
         }
@@ -1489,14 +1752,14 @@ class MainActivity : AppCompatActivity() {
 
         if (!r.audioLibraryGranted) {
             binding.tvPlaylistEmpty.visibility = View.VISIBLE
-            binding.tvPlaylistEmpty.text = "اضغط الزرار تحت (قراءة أغاني الموبايل) أو زرار ▶ عشان يظهرلك كل أغانيك"
+            binding.tvPlaylistEmpty.text = getString(R.string.playlist_empty_permission)
             binding.rvPlaylistTracks.visibility = View.GONE
         } else if (filtered.isEmpty()) {
             binding.tvPlaylistEmpty.visibility = View.VISIBLE
             binding.tvPlaylistEmpty.text = if (isCustom && queue.isEmpty()) {
-                "البلاي ليست فاضية — اضغط + جمب أي أغنية من All Phone Songs أو Edit فوق"
+                getString(R.string.playlist_empty_custom)
             } else {
-                "مفيش أغاني مطابقة للبحث ده"
+                getString(R.string.playlist_empty_search)
             }
             binding.rvPlaylistTracks.visibility = View.GONE
         } else {
@@ -1519,7 +1782,7 @@ class MainActivity : AppCompatActivity() {
         )
         binding.chipGroupPlaylists.removeAllViews()
 
-        val allEntries = listOf(LocalPlaylist(LocalPlaylist.ALL_SONGS_ID, "All Phone Songs", emptyList())) + r.playlists
+        val allEntries = listOf(LocalPlaylist(LocalPlaylist.ALL_SONGS_ID, getString(R.string.playlist_default_title), emptyList())) + r.playlists
         allEntries.forEach { pl ->
             val chip = LiquidGlassChip(this).apply {
                 text = pl.name

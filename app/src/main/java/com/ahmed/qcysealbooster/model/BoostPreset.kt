@@ -1,11 +1,15 @@
 package com.ahmed.qcysealbooster.model
 
+import androidx.annotation.StringRes
+import com.ahmed.qcysealbooster.R
+
 /**
- * Acoustic tuning presets engineered for QCY H3 Lite over-ear Bluetooth headphones.
- * v4.0 adds Slowed + Reverb (0.25x - 5.0x) and up to 1000% clean loudness scaling.
+ * Acoustic tuning presets engineered for closed-back over-ear headphones, earbuds, and clean gain.
  */
 enum class BoostPreset(
     val id: String,
+    @StringRes val titleRes: Int,
+    @StringRes val subtitleRes: Int,
     val title: String,
     val subtitle: String,
     val defaultBoostPercent: Int,
@@ -24,8 +28,10 @@ enum class BoostPreset(
 ) {
     OCEAN_IMMERSION(
         id = "ocean_immersion",
-        title = "Ocean Depth — بحر",
-        subtitle = "كأنك جوا الأغنية تحت المية — عمق دافي وبيز تحس بيه بنعومة",
+        titleRes = R.string.preset_ocean_title,
+        subtitleRes = R.string.preset_ocean_sub,
+        title = "Ocean Depth",
+        subtitle = "Submerged warm acoustics — deep chest weight with silky softened highs",
         defaultBoostPercent = 240,
         defaultBassPercent = 65,
         defaultOceanDepthPercent = 75,
@@ -42,8 +48,10 @@ enum class BoostPreset(
     ),
     SLOWED_REVERB(
         id = "slowed_reverb",
+        titleRes = R.string.preset_slowed_title,
+        subtitleRes = R.string.preset_slowed_sub,
         title = "Slowed + Reverb",
-        subtitle = "تبطيء ناعم مع صدى بحري عميق للملفات والأغاني المختارة جوه المشغل",
+        subtitle = "Dreamy slowed pitch with wide stereo ocean hall reverb for your playlists",
         defaultBoostPercent = 230,
         defaultBassPercent = 70,
         defaultOceanDepthPercent = 82,
@@ -60,8 +68,10 @@ enum class BoostPreset(
     ),
     HAND_PRESS_SEAL(
         id = "hand_press_seal",
+        titleRes = R.string.preset_seal_title,
+        subtitleRes = R.string.preset_seal_sub,
         title = "Hand-Press Seal",
-        subtitle = "كأني دايس على السماعة — عزل دافي وضغط بيز قريب للودن",
+        subtitle = "Simulates tight ear-cup isolation with close, punchy sub-bass resonance",
         defaultBoostPercent = 260,
         defaultBassPercent = 82,
         defaultOceanDepthPercent = 50,
@@ -78,8 +88,10 @@ enum class BoostPreset(
     ),
     SUBTLE_WEIGHT(
         id = "subtle_weight",
+        titleRes = R.string.preset_subtle_title,
+        subtitleRes = R.string.preset_subtle_sub,
         title = "Invisible Sub Weight",
-        subtitle = "بيز خفي يتحس من غير ما يغطي على الغنا — رايق وعميق",
+        subtitle = "Clean low-end weight that stays deep without muddying vocals",
         defaultBoostPercent = 220,
         defaultBassPercent = 55,
         defaultOceanDepthPercent = 60,
@@ -96,8 +108,10 @@ enum class BoostPreset(
     ),
     CLEAN_LOUDNESS(
         id = "clean_loudness",
+        titleRes = R.string.preset_loud_title,
+        subtitleRes = R.string.preset_loud_sub,
         title = "1000% Max Clean",
-        subtitle = "أعلى صوت نضيف لحد 1000% مع حماية Limiter ضد الزنة",
+        subtitle = "High headroom loudness with soft-cushion limiter preventing buzz & clipping",
         defaultBoostPercent = 720,
         defaultBassPercent = 62,
         defaultOceanDepthPercent = 20,
@@ -114,8 +128,10 @@ enum class BoostPreset(
     ),
     CUSTOM(
         id = "custom",
+        titleRes = R.string.preset_custom_title,
+        subtitleRes = R.string.preset_custom_sub,
         title = "Custom EQ",
-        subtitle = "تعديل يدوي كامل لكل الترددات والسرعة والصدى",
+        subtitle = "Full manual control over all 5 frequency zones, speed, and reverb",
         defaultBoostPercent = 240,
         defaultBassPercent = 65,
         defaultOceanDepthPercent = 75,
